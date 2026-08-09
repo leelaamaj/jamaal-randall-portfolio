@@ -1,12 +1,13 @@
 # Jamaal Randall Portfolio
 
-The source for [jamaalrandall.com](https://jamaalrandall.com), a portfolio showcasing Jamaal Randall's work across AI-powered growth, creative strategy, revenue systems, and digital experiences.
+The source for [jamaalrandall.com](https://jamaalrandall.com), a portfolio positioning Jamaal Randall for AI growth, growth strategy, marketing automation, and entertainment or creator growth roles.
 
 ## Featured Work
 
 - AI Decision Engine
-- Income Operating System
-- Growth and creative systems for artists, brands, and revenue teams
+- Aminé / Venice Music campaign strategy supporting 75M+ streams
+- AI workflows and growth strategy for Heirs Of Afrika
+- Growth and creative systems for artists and brands
 
 ## Built With
 
