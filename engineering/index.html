@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Jamaal Randall's engineering portfolio featuring Python APIs, LLM workflows, accessible frontends, and applied AI consulting.">
+  <title>Engineering Portfolio | Jamaal Randall</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #152535; background: #f5f6f1; }
+    * { box-sizing: border-box; }
+    body { margin: 0; line-height: 1.6; }
+    a { color: #164c43; text-underline-offset: .22em; }
+    a:hover { color: #0a342d; }
+    a:focus-visible { outline: 3px solid #145f50; outline-offset: 4px; }
+    .wrap { width: min(69rem, calc(100% - 2.5rem)); margin-inline: auto; }
+    header { border-bottom: 1px solid #ccd6ce; }
+    nav, .links { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem 1.4rem; }
+    nav { min-height: 4.25rem; justify-content: space-between; padding-block: .7rem; }
+    nav > a { font-weight: 750; color: #152535; text-decoration: none; }
+    .intro { padding-block: clamp(2.5rem, 7vw, 5rem) 2.75rem; border-bottom: 1px solid #ccd6ce; }
+    h1, h2, h3 { line-height: 1.15; margin: 0 0 .6em; }
+    h1 { font-family: Georgia, serif; letter-spacing: -.035em; font-size: clamp(2.55rem, 7vw, 5rem); margin-bottom: .25em; }
+    h2 { font-size: 1.65rem; }
+    h3 { font-size: 1.25rem; }
+    p { margin: 0 0 1rem; }
+    .role { font-size: clamp(1.13rem, 2vw, 1.35rem); font-weight: 650; }
+    .intro p { max-width: 55ch; }
+    .button { display: inline-block; padding: .55rem .9rem; background: #164c43; color: white; border: 1px solid #164c43; border-radius: .3rem; text-decoration: none; font-weight: 650; }
+    .button:hover { color: white; background: #0a342d; }
+    section { padding-block: 2.5rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1.15rem; }
+    article { display: flex; flex-direction: column; align-items: start; padding: 1.35rem; background: #fff; border: 1px solid #cdd8ce; border-radius: .45rem; scroll-margin: 1.5rem; }
+    article:target { outline: 3px solid #145f50; outline-offset: 3px; }
+    .stack { font-size: .91rem; color: #40564d; font-weight: 650; }
+    article p:last-child { margin-bottom: 0; }
+    article .links { margin-top: auto; }
+    .consulting { border-top: 1px solid #ccd6ce; }
+    .consulting p { max-width: 65ch; }
+    footer { border-top: 1px solid #ccd6ce; padding-block: 1.5rem; }
+    @media (max-width: 36rem) { nav { align-items: start; flex-direction: column; } }
+  </style>
+</head>
+<body>
+  <header>
+    <nav class="wrap" aria-label="Site navigation">
+      <a href="https://jamaalrandall.com/">Jamaal Randall</a>
+      <div class="links">
+        <a href="#projects">Engineering projects</a>
+        <a href="https://jamaalrandall.com/#work">Growth case studies</a>
+      </div>
+    </nav>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <h1>Engineering Portfolio</h1>
+      <p class="role">Jamaal Randall · AI Engineer</p>
+      <p>I build Python APIs, LLM integrations, and responsive web applications. My consulting work applies AI to audience research, campaign planning, and reporting.</p>
+      <div class="links">
+        <a class="button" href="../assets/jamaal-randall-engineering-resume.pdf">Engineering résumé (PDF)</a>
+        <a href="https://github.com/leelaamaj">GitHub</a>
+      </div>
+    </div>
+    <section id="projects" aria-labelledby="projects-heading">
+      <h2 id="projects-heading">Selected projects</h2>
+      <div class="grid">
+        <article id="snackcheck">
+          <h3>SnackCheck</h3>
+          <p class="stack">n8n · JavaScript · Open Food Facts · Groq</p>
+          <p>Looks up nutrition data by barcode, classifies it with JavaScript rules, and generates an explanation with Groq. The workflow handles unknown products, missing nutrients, and upstream failures.</p>
+          <p>Validated with 20 local logic checks and six runtime fixtures.</p>
+        </article>
+        <article id="voice-command-api">
+          <h3>Voice Command API</h3>
+          <p class="stack">Python · FastAPI · Groq</p>
+          <p>I implemented the backend for a 4Geeks starter app. It transcribes recorded commands, uses the same routing logic for typed and spoken instructions, and runs the requested task action.</p>
+          <div class="links"><a href="https://github.com/leelaamaj/voice-command-api#demo">View source and demo</a></div>
+        </article>
+        <article id="trackflow">
+          <h3>TrackFlow</h3>
+          <p class="stack">HTML · Tailwind CSS · JavaScript · Playwright</p>
+          <p>A responsive English/Spanish logistics website with a 12-field business inquiry form. The site preserves language preferences and gives users accessible validation feedback.</p>
+          <p>Created 20 Playwright tests for form validation, language switching, keyboard use, and responsive layouts.</p>
+        </article>
+        <article id="open-floor">
+          <h3>Open Floor</h3>
+          <p class="stack">Semantic HTML · Tailwind CSS</p>
+          <p>A mobile-first dashboard for creator sales, commissions, engagement, and promotional ROI. It uses fictional sample data to demonstrate the dashboard and KPI definitions.</p>
+          <div class="links"><a href="https://github.com/leelaamaj/open-floor-tailwind-dashboard">View dashboard source</a></div>
+        </article>
+      </div>
+    </section>
+    <section class="consulting" aria-labelledby="consulting-heading">
+      <h2 id="consulting-heading">Applied AI consulting</h2>
+      <p>At Heirs Of Afrika, I build repeatable workflows for audience research and KPI reporting to support leadership decisions on content planning and campaign strategy.</p>
+      <a href="https://jamaalrandall.com/#work">View consulting case studies</a>
+    </section>
+  </main>
+  <footer><div class="wrap links"><a href="mailto:leealday@gmail.com">Email Jamaal</a><a href="https://github.com/leelaamaj">GitHub</a></div></footer>
+</body>
+</html>
