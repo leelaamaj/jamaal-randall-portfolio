@@ -66,13 +66,37 @@ export function player(t, route = '/', withApi = true) {
     el.dispatchEvent(new w.Event('input', { bubbles: true }))
   }
   const labels = action => {
-    for (const el of all('[data-play]')) assert.match(el.getAttribute('aria-label') || el.textContent, new RegExp('^' + action, 'i'))
+    const buttons = all('[data-play]')
+    assert.equal(buttons.length, 2)
+    for (const el of buttons) {
+      assert.match(el.getAttribute('aria-label') || el.textContent, new RegExp('^' + action, 'i'))
+      assert.equal(el.querySelector('[data-action]').textContent, action)
+      assert.equal(el.getAttribute('aria-busy') === 'true', action === 'Cancel')
+    }
   }
   w.eval(read('client.js'))
   assert.equal(all('iframe, audio, script[src*="soundcloud.com"]').length, 0)
   assert.equal(plays.length, 0)
   labels('Play')
   return { w, $, all, labels, plays, seeks, seek, instances, Widget, toggle: () => $('.player [data-play]').click() }
+}
+
+function checkWidget(frame) {
+  const src = new URL(frame.src)
+  assert.equal(src.origin, 'https://w.soundcloud.com')
+  assert.equal(src.searchParams.get('url'), 'https://api.soundcloud.com/tracks/2087883936')
+  for (const name of ['download', 'auto_play']) assert.equal(src.searchParams.get(name), 'false')
+}
+
+function checkFallback({ all, $, labels }) {
+  assert.equal(all('iframe').length, 1)
+  checkWidget($('.player iframe'))
+  assert.ok(!$('.player iframe').closest('[hidden]'))
+  const status = $('.player [data-player-error]')
+  assert.ok(!status.hidden && status.textContent.trim())
+  assert.ok(status.querySelector('a[href="https://soundcloud.com/leelaamajwolfe/jazzman"]'))
+  assert.equal(all('audio, a[href*=".mp3"], a[href^="data:audio/"]').length, 0)
+  labels('Play')
 }
 
 // The stress suite imports the same harness, without registering these tests twice.
@@ -87,14 +111,13 @@ if (import.meta.main) {
       $('#song [data-play]').click()
       await settle()
       assert.equal(all('iframe').length, 1)
-      const src = new URL($('iframe').src)
-      assert.equal(src.origin, 'https://w.soundcloud.com')
-      assert.equal(src.searchParams.get('url'), 'https://api.soundcloud.com/tracks/2087883936')
-      for (const name of ['download', 'auto_play']) assert.equal(src.searchParams.get(name), 'false')
+      checkWidget($('iframe'))
+      labels('Cancel')
       assert.equal(plays.length, 0)
       const widget = instances.at(-1)
       widget.emit('READY')
       assert.equal(plays.length, 1)
+      labels('Cancel')
       widget.emit('PLAY')
       assert.equal(seeks.at(-1), 13000)
       labels('Pause')
@@ -166,15 +189,19 @@ if (import.meta.main) {
     assert.ok($('a[href*="music.apple.com/"][href*="1813529685"]'))
   })
   check('A delayed SDK attaches only to the latest request and never autoplays', async t => {
-    const { w, $, all, toggle, Widget, instances, plays } = player(t, '/', false)
+    const { w, $, all, toggle, Widget, instances, plays, labels } = player(t, '/', false)
     toggle()
+    labels('Cancel')
+    assert.equal(all('iframe').length, 0)
     const script = $('script[data-soundcloud]')
     assert.equal(script.src, 'https://w.soundcloud.com/player/api.js')
     toggle() // Cancel while the script is still loading.
+    labels('Play')
     toggle()
     assert.equal(all('script[data-soundcloud]').length, 1)
+    assert.equal(all('iframe').length, 0)
     w.SC = { Widget }
-    script.dispatchEvent(new w.Event('load'))
+    $('script[data-soundcloud]').dispatchEvent(new w.Event('load'))
     await settle()
     assert.equal(instances.length, 1)
     assert.equal(instances[0].frame, $('iframe'))
@@ -189,14 +216,15 @@ if (import.meta.main) {
     await settle()
     assert.equal(plays.length, 1)
   })
-  check('A blocked SDK leaves eight listening destinations and supports an explicit retry', async t => {
-    const { w, $, all, toggle, plays, instances, labels } = player(t, '/', false)
+  check('A blocked SDK leaves the native player, eight listening destinations and an explicit retry', async t => {
+    const controls = player(t, '/', false)
+    const { w, $, all, toggle, plays, instances, labels, Widget } = controls
     toggle()
     const script = $('script[data-soundcloud]')
     script.dispatchEvent(new w.Event('error'))
     await settle()
-    labels('Play')
-    assert.equal(all('iframe, script[data-soundcloud], audio').length, 0)
+    checkFallback(controls)
+    assert.equal(all('script[data-soundcloud]').length, 0)
     assert.equal(plays.length, 0)
     assert.equal(instances.length, 0)
     const links = all('.platforms a')
@@ -206,9 +234,35 @@ if (import.meta.main) {
       assert.ok(!link.hasAttribute('download'))
     }
     toggle()
+    labels('Cancel')
     assert.notEqual($('script[data-soundcloud]'), script)
-    assert.equal(all('iframe').length, 1)
-    toggle()
     assert.equal(all('iframe').length, 0)
+    w.SC = { Widget }
+    $('script[data-soundcloud]').dispatchEvent(new w.Event('load'))
+    await settle()
+    assert.equal(all('iframe').length, 1)
+    assert.equal(instances.length, 1)
+    instances[0].emit('READY')
+    assert.equal(plays.length, 1)
+    instances[0].emit('PLAY')
+    labels('Pause')
+  })
+  check('A throwing widget constructor keeps the native player available until retry', async t => {
+    const controls = player(t)
+    const { w, Widget, instances, toggle, all, plays, labels } = controls
+    w.SC.Widget = () => { throw new Error('Cannot attach to frame') }
+    toggle()
+    await settle()
+    checkFallback(controls)
+    assert.equal(plays.length, 0)
+    w.SC.Widget = Widget
+    toggle()
+    await settle()
+    assert.equal(all('iframe').length, 1)
+    assert.equal(instances.length, 1)
+    instances[0].emit('READY')
+    instances[0].emit('PLAY')
+    assert.equal(plays.length, 1)
+    labels('Pause')
   })
 }

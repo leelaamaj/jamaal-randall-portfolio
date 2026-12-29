@@ -78,6 +78,22 @@ test('Standalone review navigates all pages, runs demos and never sends a messag
     assert.equal(w.location.hash, '#' + destination)
     check(destination.split('/')[0])
   }
+  async function blockedSdk(scope) {
+    click(scope + ' [data-play]')
+    assert.equal(d.querySelector('iframe'), null)
+    assert.equal($(scope + ' [data-play]').getAttribute('aria-busy'), 'true')
+    $('script[data-soundcloud]').dispatchEvent(new w.Event('error'))
+    await Promise.resolve()
+    const frame = $(scope + ' iframe')
+    const src = new URL(frame.src)
+    assert.equal(src.origin, 'https://w.soundcloud.com')
+    assert.equal(src.searchParams.get('download'), 'false')
+    assert.equal(src.searchParams.get('auto_play'), 'false')
+    assert.equal($(scope + ' [data-player-error]').hidden, false)
+    assert.ok($(scope + ' [data-player-error] a[href="https://soundcloud.com/leelaamajwolfe/jazzman"]'))
+    assert.equal(d.querySelectorAll('script[data-soundcloud], audio').length, 0)
+    return frame
+  }
 
   check('home')
   assert.equal(audioStarts.length,0)
@@ -87,10 +103,7 @@ test('Standalone review navigates all pages, runs demos and never sends a messag
   const csp=$('meta[http-equiv="Content-Security-Policy"]').content
   assert.ok(csp.includes('frame-src https://w.soundcloud.com;'))
   assert.ok(csp.includes('https://w.soundcloud.com/player/api.js'))
-  click('.player [data-play]')
-  const first=$('iframe')
-  assert.equal(new URL(first.src).searchParams.get('download'),'false')
-  assert.equal(new URL(first.src).searchParams.get('auto_play'),'false')
+  const first = await blockedSdk('.player')
   await visit('ora')
   for (const id of ['ask', 'inspect', 'approve']) click('#' + id)
   assert.match($('#turn').textContent, /compare two arrangements/i)
@@ -109,10 +122,8 @@ test('Standalone review navigates all pages, runs demos and never sends a messag
   click('[data-cue="13"]')
   assert.equal(d.querySelector('iframe'),null)
   assert.equal(first.isConnected,false)
-  click('#song [data-play]')
-  const second=$('#song iframe')
+  const second = await blockedSdk('#song')
   assert.equal(second.src,first.src)
-  assert.equal(d.querySelectorAll('script[data-soundcloud]').length,1)
   assert.equal($('#stamp').textContent, '0:13')
   assert.ok($('#cue-art img').src.startsWith('data:image/'))
   click('[data-close]')

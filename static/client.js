@@ -41,15 +41,17 @@
   const readings=new Map(rows.map(row=>[row[columns.indexOf('t_seconds')],row]))
   const cues=all('[data-cue]')
   let restore,lastCue,lastSecond=-1,position=0,finished=false
-  let active=false,offscreen=false,disposed=false,request=0
+  let active=false,pending=false,offscreen=false,disposed=false,request=0
 
   function updateControls(playing){
    active=playing
-   const action=playing?'Pause':finished?'Replay':'Play'
+   const action=pending?'Cancel':playing?'Pause':finished?'Replay':'Play'
    for(const button of buttons){
     button.querySelector('[data-action]').textContent=action
     button.setAttribute('aria-label',action+' JAZZMAN by Lee Wolfé')
     button.classList.toggle('playing',playing)
+    if(pending)button.setAttribute('aria-busy','true')
+    else button.removeAttribute('aria-busy')
    }
    quick.hidden=!offscreen||!playing||modal.open
   }
@@ -90,115 +92,129 @@
     $('#cue-art').replaceChildren(image)
    }
   }
-  // The widget owns playback. No recording, stream token or audio URL is sent by this site.
-  let frame,widget,ready=false,timer,wanted=false,removeListeners=()=>{}
-  function stopWaiting(){
-   clearTimeout(timer)
-   timer=null
-   for(const button of buttons)button.removeAttribute('aria-busy')
+  // Attach the SDK before the frame can send READY. The frame can also work on its own.
+  let frame,widget,ready=false,deadline,loaderTimer,unbind=()=>{},cancelLoad=()=>{}
+  const service=$('.platforms a[href^="https://soundcloud.com/"]')
+  const slot=()=>$(modal.open?'#song [data-widget]':'.player [data-widget]')
+  function endWait(){
+   clearTimeout(deadline)
+   clearTimeout(loaderTimer)
+   cancelLoad()
+   cancelLoad=()=>{}
+   pending=false
   }
   function release(){
    request++
-   stopWaiting()
-   wanted=ready=false
-   removeListeners()
-   removeListeners=()=>{}
+   endWait()
+   unbind()
+   unbind=()=>{}
    frame?.remove()
    frame=widget=null
+   ready=false
    updateControls(false)
   }
   function pause(){
-   // A delayed Play notification must not revive a cancelled request.
-   const starting=timer!=null
-   wanted=false
-   stopWaiting()
-   if(ready)widget.pause()
-   if(frame&&(!ready||starting))release()
+   if(pending||!ready){release();return}
+   try{widget.pause()}catch{release()}
    updateControls(false)
   }
   function seek(s){
    finished=false
    draw(s,true)
-   if(ready)widget.seekTo(Math.round(position*1000))
+   if(ready){
+    try{widget.seekTo(Math.round(position*1000))}catch{nativeFallback()}
+   }
    updateControls(active)
   }
-  function failed(){
-   release()
-   notice('SoundCloud couldn’t connect. Try again or ')
+  function showHelp(message){
+   notice(message)
    for(const error of errors){
     const link=document.createElement('a')
-    link.href=$('.platforms a').href
-    link.textContent='listen on Spotify'
+    link.href=service.href
+    link.textContent='Open JAZZMAN on SoundCloud'
     link.target='_blank'
     link.rel='noopener noreferrer'
-    error.append(link,'.')
+    error.append(' ',link,'.')
    }
   }
-  function waiting(attempt){
-   stopWaiting()
-   for(const button of buttons)button.setAttribute('aria-busy','true')
-   timer=setTimeout(()=>{
-    if(attempt!==request||disposed)return
-    // Never start a delayed request after the visitor has given up.
-    if(!ready){
-     if(!window.SC?.Widget)$('script[data-soundcloud]')?.remove()
-     failed()
-     return
-    }
-    stopWaiting()
-    pause()
-    notice('Tap Play in the SoundCloud player to continue.')
-   },10000)
+  function blocked(){
+   release()
+   showHelp('This view couldn’t load the player.')
   }
-  function connect(){
-   const attempt=++request
-   const current=()=>!disposed&&attempt===request
-   const target=$(modal.open?'#song [data-widget]':'.player [data-widget]')
+  function createFrame(){
    const params=new URLSearchParams({
     url:'https://api.soundcloud.com/tracks/2087883936',
     auto_play:'false',download:'false',buying:'false',sharing:'false',
     show_comments:'false',show_playcount:'false',show_artwork:'false',
     visual:'false',color:'#860e19'
    })
-   frame=document.createElement('iframe')
-   frame.title='JAZZMAN by Lee Wolfé on SoundCloud'
-   frame.referrerPolicy='strict-origin-when-cross-origin'
-   // Grant the cross-origin widget permission only after an explicit Play press.
-   frame.allow='autoplay'
-   frame.src='https://w.soundcloud.com/player/?'+params
-   frame.onerror=()=>{if(current())failed()}
-   target.replaceChildren(frame)
-   waiting(attempt)
+   const el=document.createElement('iframe')
+   el.title='JAZZMAN by Lee Wolfé on SoundCloud'
+   el.referrerPolicy='strict-origin-when-cross-origin'
+   // Only created in response to Play. This lets the click reach the cross-origin widget.
+   el.allow='autoplay'
+   el.src='https://w.soundcloud.com/player/?'+params
+   el.onerror=()=>{if(!disposed&&el===frame)blocked()}
+   frame=el
+   slot().replaceChildren(el)
+   return el
+  }
+  function nativeFallback(){
+   // Keep the native controls when the JS bridge is unavailable. Discard only stale commands.
+   if(frame&&(!slot().contains(frame)||ready&&pending))release()
+   else{
+    request++
+    endWait()
+    unbind()
+    unbind=()=>{}
+    widget=null
+    ready=false
+    updateControls(false)
+   }
+   if(!frame)createFrame()
+   showHelp('Use the SoundCloud play button below or listen in a new tab.')
+  }
+  function beginWait(){
+   const attempt=request
+   pending=true
+   updateControls(false)
+   deadline=setTimeout(()=>{
+    if(attempt===request&&pending&&!disposed)nativeFallback()
+   },8000)
+  }
+  function connect(){
+   const attempt=++request
+   beginWait()
+   const current=()=>!disposed&&attempt===request
    function attach(){
     if(!current())return
-    if(!window.SC?.Widget){failed();return}
+    clearTimeout(loaderTimer)
+    if(!window.SC?.Widget){nativeFallback();return}
     const api=window.SC.Widget
-    const w=widget=api(frame)
+    const w=widget=api(createFrame())
     const events=[]
     function on(key,fn){
      const event=api.Events[key]
+     if(!event)return
      events.push(event)
      w.bind(event,data=>{if(current())fn(data)})
     }
-    removeListeners=()=>events.forEach(event=>w.unbind(event))
-    on('ERROR',failed)
+    unbind=()=>{for(const event of events)try{w.unbind(event)}catch{}}
+    on('ERROR',blocked)
     on('PLAY',()=>{
-     stopWaiting()
+     endWait()
      notice()
-     wanted=true
      if(finished)draw(0,true)
      finished=false
      updateControls(true)
     })
     on('PAUSE',()=>{
-     stopWaiting()
-     wanted=false
+     // A stopped initial state or a seek can report PAUSE before PLAY.
+     if(pending)return
      updateControls(false)
     })
     on('FINISH',()=>{
-     if(!active)return
-     stopWaiting()
-     wanted=false
+     if(pending||finished)return
      finished=true
      draw(duration_seconds,true)
      updateControls(false)
@@ -211,35 +227,50 @@
     on('READY',()=>{
      if(ready)return
      ready=true
-     if(position>0)w.seekTo(Math.round(position*1000))
-     if(wanted)w.play()
+     if(!pending)return
+     try{
+      if(position>0)w.seekTo(Math.round(position*1000))
+      w.play()
+     }catch{nativeFallback()}
     })
    }
-   if(window.SC?.Widget)attach()
-   else{
-    // The script is shared across routes, the actual player is not.
-    let script=$('script[data-soundcloud]')
-    if(!script){
-     script=document.createElement('script')
-     script.dataset.soundcloud=''
-     script.src='https://w.soundcloud.com/player/api.js'
-     script.async=true
-     document.head.append(script)
-    }
-    script.addEventListener('load',attach,{once:true})
-    script.addEventListener('error',()=>{script.remove();if(current())failed()},{once:true})
+   function start(){
+    if(!current())return
+    try{attach()}catch{nativeFallback()}
    }
+   if(window.SC?.Widget){start();return}
+   let script=$('script[data-soundcloud]')
+   if(!script){
+    script=document.createElement('script')
+    script.dataset.soundcloud=''
+    script.src='https://w.soundcloud.com/player/api.js'
+    script.async=true
+    script.onerror=()=>script.remove()
+   }
+   const fallback=()=>{
+    if(!current())return
+    script.remove()
+    nativeFallback()
+   }
+   script.addEventListener('load',start,{once:true})
+   script.addEventListener('error',fallback,{once:true})
+   cancelLoad=()=>{
+    script.removeEventListener('load',start)
+    script.removeEventListener('error',fallback)
+   }
+   loaderTimer=setTimeout(fallback,3000)
+   if(!script.isConnected)document.head.append(script)
   }
   function toggle(){
-   if(active){pause();return}
+   if(pending||active){pause();return}
    if(finished)seek(0)
    notice()
-   wanted=true
-   updateControls(true)
-   if(!frame)connect()
-   else if(ready){
-    waiting(request)
-    widget.play()
+   if(ready){
+    beginWait()
+    try{widget.play()}catch{nativeFallback()}
+   }else{
+    if(frame)release()
+    connect()
    }
   }
   buttons.forEach(button=>button.onclick=toggle)
@@ -255,6 +286,7 @@
   bind('[data-record]','click',ev=>{
    restore=ev.currentTarget
    modal.showModal()
+   if(frame&&!ready&&!pending){release();nativeFallback()}
    quick.hidden=true
    draw(position,true)
    modal.scrollTop=0
@@ -264,6 +296,7 @@
    if(disposed||modal.open)return
    pause()
    if(frame&&modal.contains(frame))release()
+   notice()
    restore?.focus({preventScroll:true})
   })
   modal.onclick=e=>{if(e.target===modal){

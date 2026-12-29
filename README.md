@@ -23,7 +23,7 @@ Open [the local preview](http://127.0.0.1:5182/). The preview server only listen
 
 ## Streaming JAZZMAN
 
-Opening the page, inspecting the record or selecting a cue stays silent. Pressing Play loads the [SoundCloud player](https://developers.soundcloud.com/docs/api/html5-widget) for [Lee Wolfé’s track](https://soundcloud.com/leelaamajwolfe/jazzman). Both controls share a single widget. Automatic playback and download buttons are disabled. The iframe receives playback permission only after the visitor’s click. The provider handles audio delivery. If a browser requires a second tap, use the native SoundCloud control. Closing the visualizer pauses the stream. Leaving the page removes it.
+Opening the page, inspecting the record or selecting a cue stays silent. Pressing Play loads the [SoundCloud player](https://developers.soundcloud.com/docs/api/html5-widget) for [Lee Wolfé’s track](https://soundcloud.com/leelaamajwolfe/jazzman). Both controls share a single widget. The button shows Cancel while the player loads and changes to Pause when SoundCloud confirms playback. A pause signal during setup cannot cancel the request. If the script fails, the native player and a link to the recording remain available. Automatic playback and download buttons are disabled. The iframe receives playback permission only after the visitor’s click. The provider handles audio delivery. If a browser requires a second tap, use the native SoundCloud control. Closing the visualizer pauses the stream. Leaving the page removes it.
 
 The waveform shows 65 segments based on 193 readings from the recording. Both sliders follow SoundCloud progress events and work in silence before playback. The artist’s [release page](https://leewolfe.komi.io/music/jazzman) and [music service listing](https://song.link/i/1813529686) supply the eight direct links. They remain accessible if SoundCloud or JavaScript is blocked.
 
@@ -43,7 +43,7 @@ The homepage, JAZZMAN page and social card use the original [Lee Wolfé single a
 
 ## Checks completed on December 29, 2026
 
-TypeScript passed. All 32 checks passed under Node 26.7.0 with jsdom 29.1.1 available. The widget tests simulate provider events. They cover 100 rapid play and cancel pairs, 772 seeks across all 193 samples, replay, stale events, blocked scripts and navigation. The preview handler served 512 in-memory requests in batches of 32 for pages, video and PDF ranges. This does not measure the live server’s capacity. A separate build with seven dummy audio files excluded all seven.
+TypeScript passed. All 36 checks passed under Node 26.7.0 with jsdom 29.1.1 available. The widget tests simulate provider events. They cover 100 rapid play and cancel pairs, 772 seeks across all 193 samples, replay, an initial pause event, stale events, blocked scripts, failed widget initialization and navigation. The preview handler served 512 in-memory requests in batches of 32 for pages, video and PDF ranges. This does not measure the live server’s capacity. A separate build with seven dummy audio files excluded all seven.
 
 Run the following after `npm ci`. The DOM tests skip when jsdom is unavailable. You can also set `JSDOM_PATH` to an existing installation.
 
@@ -58,10 +58,10 @@ The tests invoke the server handler in memory, parse generated files and exercis
 
 | Entry | Earlier local bytes | Current local bytes | Earlier compressed estimate | Current compressed estimate |
 | --- | ---: | ---: | ---: | ---: |
-| Home | 3,363,904 | 528,445 | 3,305,345 | 482,837 |
-| Engineering | 6,322 | 130,664 | 2,410 | 93,977 |
+| Home | 3,363,904 | 529,433 | 3,305,345 | 483,090 |
+| Engineering | 6,322 | 131,652 | 2,410 | 94,227 |
 
-Build digest `f43f9b0a36b4`. Original revision `f578a9a6f2daa056fe596b14af97bf9f91a883c0`. Each page counts its HTML, CSS and JS once with gzip level 9, plus local images and font at file size. This includes the larger portrait and below-fold work tiles. It excludes three remote images on the original homepage, HTTP overhead, browser-selected icons, linked PDFs, media loaded on interaction and browser caches. The shared script is 6,157 bytes compressed. Engineering grew from a plain text entrance to the shared design. The homepage estimate fell 85.4%. These totals do not measure load time.
+Build digest `308de7e151ae`. Original revision `f578a9a6f2daa056fe596b14af97bf9f91a883c0`. Each page counts its HTML, CSS and JS once with gzip level 9, plus local images and font at file size. This includes the larger portrait and below-fold work tiles. It excludes three remote images on the original homepage, HTTP overhead, browser-selected icons, linked PDFs, media loaded on interaction and browser caches. The shared script is 6,375 bytes compressed. Engineering grew from a plain text entrance to the shared design. The homepage estimate fell 85.4%. These totals do not measure load time.
 
 The 1,653,622-byte square portrait PNG became a 64,444-byte 760 px WebP and a 20,734-byte 400 px alternative. Reproduce with Sharp by resizing the original to the target width and encoding WebP at quality 84. See the build page for the public summary.
 

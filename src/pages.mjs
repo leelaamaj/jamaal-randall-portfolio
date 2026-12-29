@@ -55,7 +55,7 @@ const playButton = `<button type="button" data-play aria-label="Play JAZZMAN by 
  <span class="play-icon" aria-hidden="true"></span>
  <span class="track-name"><span><span data-action>Play</span> JAZZMAN</span><span class="byline">Lee Wolfé</span></span>
 </button>`
-const feedback = `<div data-widget></div><p class="player-error" role="status" data-player-error hidden></p>`
+const feedback = `<p class="player-error" role="status" data-player-error hidden></p><div data-widget></div>`
 const player = `<div class="player" role="group" aria-label="JAZZMAN audio player">
  <div class="player-row">
  ${playButton}

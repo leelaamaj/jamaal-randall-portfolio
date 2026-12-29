@@ -7,7 +7,9 @@ check('100 quick play/cancel pairs cannot queue a surprise start during a slow l
   for (let i = 0; i < 100; i++) {
     toggle()
     seek((i * 17) % 192)
+    labels('Cancel')
     toggle()
+    labels('Play')
     assert.ok(all('iframe').length <= 1)
   }
   await settle()
@@ -26,6 +28,56 @@ check('100 quick play/cancel pairs cannot queue a surprise start during a slow l
   assert.equal(plays.length, 1)
   labels('Pause')
 })
+
+check('Early PAUSE events do not erase a pending request or disarm its timeout', async t => {
+  const { w, instances, toggle, labels, plays, seeks, seek } = player(t)
+  // Track the startup watchdog without waiting for a real network timeout.
+  const timers = new Set()
+  const start = w.setTimeout.bind(w), stop = w.clearTimeout.bind(w)
+  w.setTimeout = (fn, ms, ...args) => {
+    const id = start(fn, ms, ...args)
+    if (ms >= 1000) timers.add(id)
+    return id
+  }
+  w.clearTimeout = id => { timers.delete(id); stop(id) }
+  toggle()
+  const widget = instances[0]
+  seek(13)
+  widget.emit('PAUSE')
+  labels('Cancel')
+  assert.ok(timers.size)
+  assert.equal(plays.length, 0)
+  widget.emit('READY')
+  assert.equal(plays.length, 1)
+  assert.equal(seeks.at(-1), 13000)
+  widget.emit('PAUSE')
+  labels('Cancel')
+  assert.ok(timers.size)
+  widget.emit('PLAY')
+  labels('Pause')
+  assert.equal(timers.size, 0)
+  widget.emit('PAUSE')
+  labels('Play')
+  assert.equal(plays.length, 1)
+})
+
+for (const event of ['load', 'error']) {
+  check('Cancellation before SDK ' + event + ' leaves the page silent', async t => {
+    const { w, $, all, Widget, instances, toggle, labels, plays } = player(t, '/', false)
+    toggle()
+    const script = $('script[data-soundcloud]')
+    labels('Cancel')
+    toggle()
+    if (event === 'load') w.SC = { Widget }
+    script.dispatchEvent(new w.Event(event))
+    await settle()
+    labels('Play')
+    assert.equal(all('iframe, audio').length, 0)
+    assert.equal(plays.length, 0)
+    assert.equal(instances.length, 0)
+    assert.ok(all('[data-player-error]').every(el => el.hidden))
+  })
+}
 
 check('772 seeks in both directions keep the waveform, needle and cues together', async t => {
   const { $, plays, instances, seek, seeks, labels } = player(t)
