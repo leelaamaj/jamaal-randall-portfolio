@@ -1,0 +1,137 @@
+import {test} from 'node:test'
+import {readFileSync,existsSync,readdirSync} from 'node:fs'
+import {Writable} from 'node:stream'
+import assert from 'node:assert/strict'
+import {serve} from '../serve.mjs'
+import {projects,titles,contacts} from '../src/projects.ts'
+import {route} from '../src/pages.mjs'
+
+const paths=Object.keys(titles).map(route)
+const read=f=>readFileSync('dist'+f,'utf8')
+const content=p=>read(p+'index.html')
+
+async function request(url,method='GET',headers={}){
+ const data=[]
+ const response=new Writable({write(chunk,_,next){data.push(chunk);next()}})
+ const recorded={}
+ response.setHeader=(key,value)=>{recorded[key]=value}
+ response.writeHead=(code,info)=>{response.statusCode=code;Object.assign(recorded,info);return response}
+ await serve({url,method,headers},response)
+ return {status:response.statusCode,headers:recorded,body:Buffer.concat(data)}
+}
+test('Handler resolves all seven route variants and a missing page without a network listener',async()=>{
+ for(const path of paths){
+  const result=await request(path)
+  assert.equal(result.status,200)
+  assert.equal(result.body.toString(),content(path))
+  if(path==='/')continue
+  const response=await request(path.slice(0,-1)+'?review=1')
+  assert.equal(response.status,301)
+  assert.equal(response.headers.Location,path+'?review=1')
+ }
+ assert.equal((await request('/never-seen/')).status,404)
+ assert.equal((await request('/','POST')).status,405)
+})
+test('Four prior download paths resolve to the same PDF',async()=>{
+ const old=['resume-2026','engineering-resume-master','engineering-resume','engineering-resume-frontend']
+ assert.deepEqual(readdirSync('dist').filter(x=>x.endsWith('.pdf')), [contacts.resume.slice(1)])
+ const pdf=await request(contacts.resume)
+ assert.equal(pdf.body.subarray(0,5).toString(),'%PDF-')
+ for(const name of old){
+  const {status,headers}=await request('/assets/jamaal-randall-'+name+'.pdf')
+  assert.equal(status,301)
+  assert.equal(headers.Location,contacts.resume)
+ }
+})
+test('Movie has no eager source and supports seeking',async()=>{
+ assert.ok(!content('/').includes('ORA_Whiteboard_Demo.mp4'))
+ const video=content('/ora/').match(/<video [^>]+>/)[0]
+ assert.ok(video.includes('preload="none"'))
+ assert.doesNotMatch(video,/\ssrc=|autoplay/)
+ const r=await request('/media/ORA_Whiteboard_Demo.mp4','GET',{range:'bytes=0-31'})
+ assert.equal(r.status,206)
+ assert.equal(r.body.length,32)
+ assert.equal(r.body.toString('ascii',4,8),'ftyp')
+})
+test('Unique page titles, canonical links, structured data and social previews',()=>{
+ const assets=new Set(),names=new Set()
+ for(const path of paths){
+  const html=content(path)
+  assert.equal(html.match(/<h1\b/g).length,1)
+  const name=html.match(/<title>(.+?)<\/title>/)[1]
+  const og=html.match(/property="og:image" content="https:\/\/jamaalrandall.com([^"]+)"/)[1]
+  names.add(name);assets.add(og);assert.ok(existsSync('dist'+og))
+  const canonical='https://jamaalrandall.com'+path
+  assert.ok(html.includes('rel="canonical" href="'+canonical+'"'))
+  assert.ok(read('/sitemap.xml').includes('<loc>'+canonical+'</loc>'))
+  const json=JSON.parse(html.match(/type="application\/ld\+json">(.+?)<\/script>/)[1])
+  assert.equal(json.url,canonical);assert.equal(json.name,name)
+  assert.ok(html.includes(contacts.resume))
+  assert.doesNotMatch(html,/75M|infrastructure savings|AI Growth Specialist|LAUSD|Atom Factory|—/)
+ }
+ assert.equal(names.size,7);assert.equal(assets.size,7)
+})
+test('All internal destinations exist, including legacy section fragments',()=>{
+ for(const [path,ids] of [['/',['work','experience','offers','contact']],['/engineering/',['projects','snackcheck','voice-command-api','trackflow','open-floor']]]){
+  for(const id of ids)assert.ok(content(path).includes('id="'+id+'"'),id)
+ }
+ for(const path of paths){
+  const html=content(path)
+  const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1])
+  assert.equal(ids.length,new Set(ids).size)
+  for(const [,dest] of html.matchAll(/(?:href|src|data-image)="([^"]+)"/g)){
+   if(/^(?:https:|mailto:)/.test(dest))continue
+   const [local,id]=dest.split('#')
+   const target=local||path
+   assert.ok(existsSync('dist'+target),dest)
+   if(id)assert.ok(content(target).includes('id="'+id+'"'),dest)
+  }
+  for(const [,img] of html.matchAll(/(<img [^>]+>)/g)){
+   for(const attr of ['width','height','alt'])assert.ok(img.includes(' '+attr+'='),img)
+  }
+ }
+ for(const p of projects){
+  assert.ok(content('/').includes('href="/'+p.id+'/"'))
+  assert.ok(content('/engineering/').includes('href="/'+p.id+'/"'))
+ }
+})
+test('Form metadata, honeypot and fallback survive generation',()=>{
+ const html=content('/')
+ for(const attr of ['name="portfolio-inquiry"','data-netlify="true"','data-netlify-honeypot="bot-field"','name="bot-field"','name="form-name" value="portfolio-inquiry"','name="page"','name="email"','name="message"','name="name"','name="interest"','mailto:'+contacts.email])assert.ok(html.includes(attr),attr)
+})
+test('Sample times, values and fixture counts stay grounded',()=>{
+ const {columns,rows,duration_seconds}=JSON.parse(read('/media/jazzman-features.json'))
+ assert.equal(duration_seconds,192.472);assert.equal(rows.length,193)
+ rows.forEach((r,i)=>{assert.equal(r[columns.indexOf('t_seconds')],i);assert.ok(r.every(Number.isFinite))})
+ assert.deepEqual(rows[70],[70,-10.57,1973.7,2.08])
+ const {examples}=JSON.parse(readFileSync('src/snackcheck.json','utf8'))
+ assert.equal(examples.length,4)
+ for(const ex of examples){
+  if(ex.sugar===null){assert.equal(ex.error,'insufficient_data');continue}
+  assert.equal([ex.sugar>22.5,ex.salt>1.5,ex.fat>17.5].filter(Boolean).length,ex.flags)
+ }
+})
+test('Static file budgets include full portrait and all three below-fold thumbnails',()=>{
+ const {current}=JSON.parse(read('/measurements.json'))
+ const home=current['/']
+ assert.ok(home.rawBytes<800*1024)
+ assert.ok(home.details.find(x=>x.file==='/media/jamaal-760.webp'))
+ assert.ok(home.details.filter(x=>x.file.endsWith('.webp')).length===5)
+ for(const r of Object.values(current))assert.ok(r.jsGzip<60*1024)
+})
+test('Both sleeves use the original single artwork and the AI film has a separate label',()=>{
+ const name='/media/jazzman-single.webp'
+ assert.ok(existsSync('dist'+name))
+ assert.ok(!existsSync('dist/media/02-cover.webp'))
+ for (const target of ['/','/jazzman/']){
+  const html=content(target)
+  const tag=html.match(/<img [^>]*class="sleeve"[^>]*>/)?.[0]||''
+  assert.ok(tag.includes('src="'+name+'"'))
+  assert.ok(tag.includes('width="1000" height="1000"'))
+  assert.match(tag,/silhouette in a dim hallway/)
+  assert.ok(!html.includes('02-cover.webp'))
+ }
+ const study=content('/jazzman/')
+ assert.ok(study.includes('https://music.apple.com/us/album/jazzman-single/1813529685'))
+ assert.ok(study.indexOf('AI-assisted video treatment</div>')>study.indexOf('Inside the record'))
+})

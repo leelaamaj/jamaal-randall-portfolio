@@ -1,0 +1,24 @@
+{
+  "commit": "f578a9a6f2daa056fe596b14af97bf9f91a883c0",
+  "method": "Local source files counted once per page. rawBytes counts HTML, directly referenced CSS, JavaScript and local images. gzipBytes estimates the same files with text individually gzip-compressed at level 9 and images unchanged. Excludes remote images, icons, social previews, PDF downloads, headers and caching. These are static estimates, not measured network traffic.",
+  "pages": {
+    "/": {
+      "rawBytes": 3363904,
+      "gzipBytes": 3305345,
+      "htmlBytes": 34227,
+      "cssBytes": 36569,
+      "jsBytes": 4376,
+      "imageBytes": 3288732,
+      "excludedRemoteImages": 3
+    },
+    "/engineering/": {
+      "rawBytes": 6322,
+      "gzipBytes": 2410,
+      "htmlBytes": 6322,
+      "cssBytes": 0,
+      "jsBytes": 0,
+      "imageBytes": 0,
+      "excludedRemoteImages": 0
+    }
+  }
+}

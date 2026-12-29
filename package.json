@@ -1,0 +1,20 @@
+{
+  "name": "jamaal-randall-portfolio",
+  "version": "2027.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "node serve.mjs",
+    "check": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "review": "node review.mjs",
+    "pretest": "npm run review"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

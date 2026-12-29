@@ -1,0 +1,61 @@
+{
+  "source": "SnackCheck v1.0.5 coursework test log. Product examples use recorded Open Food Facts responses. Missing sugar uses a synthetic test case.",
+  "attribution": "Open Food Facts contributors, ODbL. https://world.openfoodfacts.org/",
+  "scope": "Recorded project examples only. The JavaScript rules determine the label. Groq explains a valid result and never chooses the rating.",
+  "unit": "grams per 100 g",
+  "examples": [
+    {
+      "id": "oats",
+      "test": "TC-014",
+      "product": "Quick oats",
+      "barcode": "0074175483135",
+      "sugar": 0,
+      "salt": 0,
+      "fat": 6.25,
+      "nutriScore": "A",
+      "flags": 0,
+      "classification": "healthy",
+      "status": 200
+    },
+    {
+      "id": "nutella",
+      "test": "TC-012",
+      "product": "Nutella",
+      "barcode": "3017620422003",
+      "sugar": 56.3,
+      "salt": 0.107,
+      "fat": 30.9,
+      "nutriScore": "E",
+      "flags": 2,
+      "classification": "unhealthy",
+      "status": 200
+    },
+    {
+      "id": "cola",
+      "test": "TC-013",
+      "product": "Coca-Cola",
+      "barcode": "5449000000996",
+      "sugar": 10.6,
+      "salt": 0,
+      "fat": 0,
+      "nutriScore": "E",
+      "flags": 0,
+      "classification": "unhealthy",
+      "status": 200
+    },
+    {
+      "id": "missing",
+      "test": "TC-008",
+      "product": "Test food (synthetic)",
+      "barcode": null,
+      "sugar": null,
+      "salt": 0,
+      "fat": 0,
+      "nutriScore": "A",
+      "flags": null,
+      "classification": null,
+      "status": 200,
+      "error": "insufficient_data"
+    }
+  ]
+}

@@ -4,3 +4,7 @@
 !.env.example
 node_modules/
 *.zip
+
+dist/
+.review/
+reports/
