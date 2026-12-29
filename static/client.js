@@ -34,13 +34,13 @@
   }
  }
  function song(){
-  const modal=$('#song'), time=$('#time'), hand=$('#needle'),track=$('#track')
+  const modal=$('#song'), time=$('#time'), hand=$('#needle')
   const progress=$('#progress'),wave=$('.wave'),elapsed=$('#elapsed'),stamp=$('#stamp')
   const buttons=all('[data-play]'),errors=all('[data-player-error]'),quick=$('.quick-pause')
   const {duration_seconds,columns,rows}=json('#measurements')
   const readings=new Map(rows.map(row=>[row[columns.indexOf('t_seconds')],row]))
   const cues=all('[data-cue]')
-  let restore,lastCue,lastSecond=-1,position=0,pendingSeek=null,finished=false
+  let restore,lastCue,lastSecond=-1,position=0,finished=false
   let active=false,offscreen=false,disposed=false,request=0
 
   function updateControls(playing){
@@ -90,64 +90,158 @@
     $('#cue-art').replaceChildren(image)
    }
   }
-  function applySeek(){
-   if(disposed||pendingSeek===null||track.readyState<1)return
-   track.currentTime=pendingSeek
-   pendingSeek=null
+  // The widget owns playback. No recording, stream token or audio URL is sent by this site.
+  let frame,widget,ready=false,timer,wanted=false,removeListeners=()=>{}
+  function stopWaiting(){
+   clearTimeout(timer)
+   timer=null
+   for(const button of buttons)button.removeAttribute('aria-busy')
+  }
+  function release(){
+   request++
+   stopWaiting()
+   wanted=ready=false
+   removeListeners()
+   removeListeners=()=>{}
+   frame?.remove()
+   frame=widget=null
+   updateControls(false)
+  }
+  function pause(){
+   // A delayed Play notification must not revive a cancelled request.
+   const starting=timer!=null
+   wanted=false
+   stopWaiting()
+   if(ready)widget.pause()
+   if(frame&&(!ready||starting))release()
+   updateControls(false)
   }
   function seek(s){
    finished=false
-   pendingSeek=s
-   applySeek()
    draw(s,true)
+   if(ready)widget.seekTo(Math.round(position*1000))
    updateControls(active)
   }
-  function pause(){
-   request++
-   if(!track.paused)track.pause()
-   updateControls(false)
-  }
   function failed(){
-   pause()
-   notice('Playback couldn’t start. Try again or ')
+   release()
+   notice('SoundCloud couldn’t connect. Try again or ')
    for(const error of errors){
     const link=document.createElement('a')
-    link.href=track.dataset.fallback
-    link.textContent='listen on Apple Music'
+    link.href=$('.platforms a').href
+    link.textContent='listen on Spotify'
+    link.target='_blank'
+    link.rel='noopener noreferrer'
     error.append(link,'.')
    }
   }
-  // This is the only entry point for audio. Exploring the art never starts a track.
-  async function toggle(){
-   if(active||!track.paused){pause();return}
-   if(finished)seek(0)
-   const attempt=++request
-   notice()
-   updateControls(true)
-   try{
-    if(!track.hasAttribute('src')||track.error){
-     pendingSeek=position||null
-     track.src=asset(track.dataset.src)
+  function waiting(attempt){
+   stopWaiting()
+   for(const button of buttons)button.setAttribute('aria-busy','true')
+   timer=setTimeout(()=>{
+    if(attempt!==request||disposed)return
+    // Never start a delayed request after the visitor has given up.
+    if(!ready){
+     if(!window.SC?.Widget)$('script[data-soundcloud]')?.remove()
+     failed()
+     return
     }
-    await track.play()
-   }catch{
-    if(!disposed&&attempt===request)failed()
+    stopWaiting()
+    pause()
+    notice('Tap Play in the SoundCloud player to continue.')
+   },10000)
+  }
+  function connect(){
+   const attempt=++request
+   const current=()=>!disposed&&attempt===request
+   const target=$(modal.open?'#song [data-widget]':'.player [data-widget]')
+   const params=new URLSearchParams({
+    url:'https://api.soundcloud.com/tracks/2087883936',
+    auto_play:'false',download:'false',buying:'false',sharing:'false',
+    show_comments:'false',show_playcount:'false',show_artwork:'false',
+    visual:'false',color:'#860e19'
+   })
+   frame=document.createElement('iframe')
+   frame.title='JAZZMAN by Lee Wolfé on SoundCloud'
+   frame.referrerPolicy='strict-origin-when-cross-origin'
+   // Grant the cross-origin widget permission only after an explicit Play press.
+   frame.allow='autoplay'
+   frame.src='https://w.soundcloud.com/player/?'+params
+   frame.onerror=()=>{if(current())failed()}
+   target.replaceChildren(frame)
+   waiting(attempt)
+   function attach(){
+    if(!current())return
+    if(!window.SC?.Widget){failed();return}
+    const api=window.SC.Widget
+    const w=widget=api(frame)
+    const events=[]
+    function on(key,fn){
+     const event=api.Events[key]
+     events.push(event)
+     w.bind(event,data=>{if(current())fn(data)})
+    }
+    removeListeners=()=>events.forEach(event=>w.unbind(event))
+    on('ERROR',failed)
+    on('PLAY',()=>{
+     stopWaiting()
+     notice()
+     wanted=true
+     if(finished)draw(0,true)
+     finished=false
+     updateControls(true)
+    })
+    on('PAUSE',()=>{
+     stopWaiting()
+     wanted=false
+     updateControls(false)
+    })
+    on('FINISH',()=>{
+     if(!active)return
+     stopWaiting()
+     wanted=false
+     finished=true
+     draw(duration_seconds,true)
+     updateControls(false)
+    })
+    function sync(event){
+     if(!finished&&Number.isFinite(event?.currentPosition))draw(event.currentPosition/1000)
+    }
+    on('PLAY_PROGRESS',event=>{if(active)sync(event)})
+    on('SEEK',sync)
+    on('READY',()=>{
+     if(ready)return
+     ready=true
+     if(position>0)w.seekTo(Math.round(position*1000))
+     if(wanted)w.play()
+    })
+   }
+   if(window.SC?.Widget)attach()
+   else{
+    // The script is shared across routes, the actual player is not.
+    let script=$('script[data-soundcloud]')
+    if(!script){
+     script=document.createElement('script')
+     script.dataset.soundcloud=''
+     script.src='https://w.soundcloud.com/player/api.js'
+     script.async=true
+     document.head.append(script)
+    }
+    script.addEventListener('load',attach,{once:true})
+    script.addEventListener('error',()=>{script.remove();if(current())failed()},{once:true})
    }
   }
-  track.onloadedmetadata=applySeek
-  track.ontimeupdate=()=>{
-   if(!disposed&&pendingSeek===null&&!finished)draw(track.currentTime)
+  function toggle(){
+   if(active){pause();return}
+   if(finished)seek(0)
+   notice()
+   wanted=true
+   updateControls(true)
+   if(!frame)connect()
+   else if(ready){
+    waiting(request)
+    widget.play()
+   }
   }
-  track.onplay=()=>{if(!disposed&&!track.paused)updateControls(true)}
-  track.onpause=()=>{if(!disposed&&track.paused)updateControls(false)}
-  track.onended=()=>{
-   // The media event queue can outlive a seek, a replay, or a page change.
-   if(disposed||!track.ended)return
-   finished=true
-   draw(duration_seconds,true)
-   updateControls(false)
-  }
-  track.onerror=()=>{if(!disposed)failed()}
   buttons.forEach(button=>button.onclick=toggle)
   quick.onclick=()=>{
    pause()
@@ -169,6 +263,7 @@
   modal.addEventListener('close',()=>{
    if(disposed||modal.open)return
    pause()
+   if(frame&&modal.contains(frame))release()
    restore?.focus({preventScroll:true})
   })
   modal.onclick=e=>{if(e.target===modal){
@@ -178,14 +273,14 @@
   for(const control of [progress,time])control.oninput=()=>seek(+control.value)
   cues.forEach(el=>{el.onclick=()=>seek(+el.dataset.cue)})
   draw(0)
-  window.addEventListener('pagehide',pause)
+  window.addEventListener('pagehide',release)
   const releaseNavigation=detach
   detach=()=>{
    disposed=true
    pause()
    observer?.disconnect()
-   window.removeEventListener('pagehide',pause)
-   if(track.hasAttribute('src')){track.removeAttribute('src');track.load()}
+   window.removeEventListener('pagehide',release)
+   release()
    releaseNavigation()
   }
  }

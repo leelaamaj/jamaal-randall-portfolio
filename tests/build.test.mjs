@@ -43,29 +43,24 @@ test('Four prior download paths resolve to the same PDF',async()=>{
   assert.equal(headers.Location,contacts.resume)
  }
 })
-test('JAZZMAN loads on demand with the right MIME type and range support',async()=>{
- const path='/media/jazzman.mp3'
- if(!existsSync('static'+path)){
-  assert.equal((await request(path)).status,404)
-  for(const p of ['/','/jazzman/']){
-   assert.doesNotMatch(content(p),/data-play[ >]|jazzman\.mp3|autoplay/)
-   assert.match(content(p),/music\.apple\.com\/us\/album\/jazzman-single/)
-   assert.match(content(p),/data-record/)
-  }
-  return
+test('No downloadable recording, player requests or embedded audio before consent',async()=>{
+ for (const filename of ['jazzman.mp3','JAZZMAN.wav','jazzman.m4a']){
+  assert.equal((await request('/media/'+filename)).status,404)
  }
- const bytes=readFileSync('dist'+path)
- assert.equal(bytes.length,4621208)
- for(const p of ['/','/jazzman/']){
-  const html=content(p)
-  assert.match(html,/<audio id="track" preload="none" data-src="\/media\/jazzman.mp3"/)
-  assert.doesNotMatch(html,/autoplay|(?:\ssrc|href)="[^"]*\.mp3"|audio\/mpeg;base64/)
+ assert.deepEqual(readdirSync('dist',{recursive:true}).filter(f=>/[.](mp3|wav|flac|ogg|opus|aac|wave|aiff?|m4a)$/i.test(f)),[])
+ for(const html of [...paths.map(content),readFileSync('.review/Portfolio_2027.html','utf8')]){
+  assert.doesNotMatch(html,/<audio[ >]|data:audio|[.](?:mp3|wav|m4a)\b|<iframe[ >]/i)
  }
- const r=await request(path,'GET',{range:'bytes=12000-16000'})
- assert.equal(r.status,206)
- assert.equal(r.headers['Content-Type'],'audio/mpeg')
- assert.equal(r.headers['Accept-Ranges'],'bytes')
- assert.deepEqual(r.body,bytes.subarray(12000,16001))
+ for(const path of ['/','/jazzman/']){
+  const html=content(path)
+  assert.match(html,/data-play/)
+  assert.match(html,/data-record/)
+  assert.doesNotMatch(html,/src="https:\/\/w[.]soundcloud[.]com/)
+  const links=html.match(/<div class="platforms".+?<\/details>/s)[0]
+  assert.equal((links.match(/<a href=/g)||[]).length,8)
+  for(const id of ['2qTCBDQrQHYWhCAJcjznpC','1813529686','3DGrTT_gNW4','leelaamajwolfe/jazzman','3360849811','435105927','B0F87WZDGT','159337796'])assert.ok(links.includes(id),id)
+  assert.doesNotMatch(links,/download|[.]mp3/)
+ }
 })
 test('Movie has no eager source and supports seeking',async()=>{
  assert.ok(!content('/').includes('ORA_Whiteboard_Demo.mp4'))

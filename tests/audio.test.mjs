@@ -1,6 +1,6 @@
-// Exercise the production player without opening a network connection or a sound device.
+// Simulate the documented SoundCloud Widget events. No external resources are loaded.
 import assert from 'node:assert/strict'
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import { setImmediate as settle } from 'node:timers/promises'
@@ -12,22 +12,21 @@ try {
 } catch (error) {
   if (error.code !== 'MODULE_NOT_FOUND') throw error
 }
-const hasRecording = existsSync(new URL('../dist/media/jazzman.mp3',import.meta.url))
-const check = (name, run) => test(name, { skip: !hasRecording ? 'No local song supplied' : !jsdom && 'Optional jsdom unavailable' }, run)
-const read = file => readFileSync(new URL('../dist/' + file, import.meta.url), 'utf8')
+export const check = (name, run) => test(name, { skip: !jsdom && 'Optional jsdom unavailable' }, run)
+export const read = file => readFileSync(new URL('../dist/' + file, import.meta.url), 'utf8')
 
-async function player(t, path = '/', blocked = false) {
+export function player(t, route = '/', withApi = true) {
   const { JSDOM, VirtualConsole } = require(jsdom)
   const errors = []
   const log = new VirtualConsole().on('jsdomError', error => errors.push(error.message))
-  const { window: w } = new JSDOM(read(path.slice(1) + 'index.html'), {
-    url: 'https://example.test' + path, runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: log
+  const { window: w } = new JSDOM(read(route.slice(1) + 'index.html'), {
+    url: 'https://example.test' + route, runScripts: 'outside-only', virtualConsole: log
   })
   t.after(() => { w.close(); assert.deepEqual(errors, []) })
   const all = sel => [...w.document.querySelectorAll(sel)]
   const $ = sel => {
     const el = w.document.querySelector(sel)
-    assert.ok(el, path + ' missing ' + sel)
+    assert.ok(el, route + ' missing ' + sel)
     return el
   }
   w.fetch = w.XMLHttpRequest.prototype.send = () => errors.push('Unexpected network request')
@@ -37,126 +36,179 @@ async function player(t, path = '/', blocked = false) {
     this.open = false
     this.dispatchEvent(new w.Event('close'))
   }
-
-  assert.equal(all('audio').length, 1)
-  const track = $('audio#track')
-  assert.equal(track.preload, 'none')
-  assert.equal(track.dataset.src, '/media/jazzman.mp3')
-  assert.equal(track.autoplay, false)
-  assert.equal(track.hasAttribute('src'), false)
-  assert.equal(track.querySelector('source[src]'), null)
-  const duration = 192.472
-  const starts = []
-  const emit = name => track.dispatchEvent(new w.Event(name))
-  let paused = true, position = 0, loaded = false
-  Object.defineProperties(track, {
-    paused: { get: () => paused },
-    currentTime: { get: () => position, set: value => { position = Number(value) } },
-    ended: { get: () => position >= duration },
-    duration: { get: () => loaded ? duration : NaN },
-    readyState: { get: () => loaded ? 4 : 0 }
-  })
-  track.load = () => {}
-  track.play = async () => {
-    starts.push(track.src)
-    if (blocked) throw new w.DOMException('Playback blocked', 'NotAllowedError')
-    if (!loaded) { loaded = true; emit('loadedmetadata') }
-    if (track.ended) position = 0
-    paused = false
-    emit('play')
-    emit('playing')
+  const instances = [], plays = [], seeks = []
+  function Widget(frame) {
+    const handlers = new Map()
+    const widget = {
+      frame, paused: true,
+      bind(name, fn) { handlers.set(name, fn) },
+      unbind(name) { handlers.delete(name) },
+      play() { plays.push(widget) },
+      pause() { widget.paused = true },
+      isPaused(cb) { cb(widget.paused) },
+      seekTo(ms) { seeks.push(ms) },
+      emit(name, currentPosition) {
+        if (name === 'PLAY') widget.paused = false
+        if (['PAUSE','ERROR','FINISH'].includes(name)) widget.paused = true
+        handlers.get(Widget.Events[name])?.({ currentPosition })
+      },
+      queued(name) { return handlers.get(Widget.Events[name]) }
+    }
+    instances.push(widget)
+    return widget
   }
-  track.pause = () => {
-    if (paused) return
-    paused = true
-    emit('pause')
-  }
-  const seek = (name, second) => {
-    const el = $(name)
-    el.value = String(second)
+  Widget.Events = Object.fromEntries(['READY','PLAY','PLAY_PROGRESS','SEEK','PAUSE','FINISH','ERROR'].map(e=>[e,e.toLowerCase()]))
+  if (withApi) w.SC = { Widget }
+  const seek = (n, selector = '#progress') => {
+    const el = $(selector)
+    assert.equal(el.type, 'range')
+    el.value = String(n)
     el.dispatchEvent(new w.Event('input', { bubbles: true }))
   }
-  const labels = pattern => {
-    for (const el of all('[data-play]')) assert.match(el.getAttribute('aria-label') || el.textContent, pattern)
+  const labels = action => {
+    for (const el of all('[data-play]')) assert.match(el.getAttribute('aria-label') || el.textContent, new RegExp('^' + action, 'i'))
   }
   w.eval(read('client.js'))
-  await settle()
-  const inline = all('[data-play]').find(el => !el.closest('#song'))
-  assert.ok(inline, 'An inline play button is required')
-  assert.equal(starts.length, 0)
-  assert.equal(track.hasAttribute('src'), false)
-  labels(/play/i)
-  return { w, $, all, inline, dialog: $('#song [data-play]'), labels, starts, track, seek, emit }
+  assert.equal(all('iframe, audio, script[src*="soundcloud.com"]').length, 0)
+  assert.equal(plays.length, 0)
+  labels('Play')
+  return { w, $, all, labels, plays, seeks, seek, instances, Widget, toggle: () => $('.player [data-play]').click() }
 }
 
-for (const route of ['/', '/jazzman/']) {
-  check('Audio is opt-in and both controls share one timeline on ' + route, async t => {
-    const { $, inline, dialog, labels, starts, track, seek, emit } = await player(t, route)
-    $('[data-record]').click()
-    $('[data-cue="13"]').click()
-    assert.equal($('#progress').valueAsNumber, 13)
-    assert.equal(starts.length, 0)
-    assert.equal(track.hasAttribute('src'), false)
-    dialog.click()
+// The stress suite imports the same harness, without registering these tests twice.
+if (import.meta.main) {
+  for (const route of ['/', '/jazzman/']) {
+    check('Streaming is opt-in and both controls share a timeline on ' + route, async t => {
+      const { $, all, labels, instances, plays, seeks, seek, toggle } = player(t, route)
+      $('[data-record]').click()
+      $('[data-cue="13"]').click()
+      assert.equal($('#progress').valueAsNumber, 13)
+      assert.equal(all('iframe, audio, script[src*="soundcloud.com"]').length, 0)
+      $('#song [data-play]').click()
+      await settle()
+      assert.equal(all('iframe').length, 1)
+      const src = new URL($('iframe').src)
+      assert.equal(src.origin, 'https://w.soundcloud.com')
+      assert.equal(src.searchParams.get('url'), 'https://api.soundcloud.com/tracks/2087883936')
+      for (const name of ['download', 'auto_play']) assert.equal(src.searchParams.get(name), 'false')
+      assert.equal(plays.length, 0)
+      const widget = instances.at(-1)
+      widget.emit('READY')
+      assert.equal(plays.length, 1)
+      widget.emit('PLAY')
+      assert.equal(seeks.at(-1), 13000)
+      labels('Pause')
+      widget.emit('PLAY_PROGRESS', 70000)
+      assert.equal($('#time').valueAsNumber, 70)
+      assert.equal($('#progress').valueAsNumber, 70)
+      assert.equal($('#stamp').textContent, '1:10')
+      seek(32, '#time')
+      assert.equal(seeks.at(-1), 32000)
+      assert.equal($('#progress').valueAsNumber, 32)
+      assert.equal($('#progress').getAttribute('aria-valuetext'), '0:32 of 3:12')
+      $('#song [data-close]').click()
+      assert.ok(widget.paused || !widget.frame.isConnected)
+      labels('Play')
+      seek(15)
+      assert.equal(plays.length, 1)
+      toggle()
+      await settle()
+      const current = instances.at(-1)
+      if (current !== widget) current.emit('READY')
+      current.emit('PLAY')
+      labels('Pause')
+      $('[data-record]').click()
+      assert.equal($('#time').valueAsNumber, 15)
+      assert.equal(plays.length, 2)
+      $('#song').close() // Escape triggers the same native close event.
+      assert.ok(current.paused || !current.frame.isConnected)
+      assert.equal(plays.length, 2)
+    })
+  }
+  check('End, pause and navigation never start a new play on their own', async t => {
+    const { w, toggle, instances, plays, labels, $ } = player(t)
+    toggle()
     await settle()
-    assert.deepEqual(starts, ['https://example.test/media/jazzman.mp3'])
-    assert.equal(track.currentTime, 13)
-    labels(/pause/i)
-    track.currentTime = 70
-    emit('timeupdate')
-    assert.equal($('#time').valueAsNumber, 70)
-    assert.equal($('#progress').valueAsNumber, 70)
-    assert.equal($('#stamp').textContent, '1:10')
-    seek('#time', 32)
-    assert.equal(track.currentTime, 32)
-    assert.equal($('#progress').valueAsNumber, 32)
-    $('#song [data-close]').click()
-    assert.ok(track.paused)
-    labels(/play/i)
-    seek('#progress', 15)
-    assert.equal(track.currentTime, 15)
-    assert.equal(starts.length, 1)
-    inline.click()
+    const widget = instances.at(-1)
+    widget.emit('READY')
+    widget.emit('PLAY')
+    widget.emit('PLAY_PROGRESS', 192000)
+    widget.emit('FINISH')
+    assert.equal(plays.length, 1)
+    labels('Replay')
+    toggle()
     await settle()
-    labels(/pause/i)
-    $('[data-record]').click()
-    assert.equal($('#time').valueAsNumber, 15)
-    assert.equal(starts.length, 2)
-    $('#song').close() // Native Escape and the close button both fire the dialog close event.
-    assert.ok(track.paused)
-    assert.equal(starts.length, 2)
+    const next = instances.at(-1)
+    if (next !== widget) next.emit('READY')
+    next.emit('PLAY')
+    assert.equal($('#progress').valueAsNumber, 0)
+    assert.equal(plays.length, 2)
+    toggle()
+    assert.ok(next.paused || !next.frame.isConnected)
+    w.dispatchEvent(new w.Event('pagehide'))
+    w.dispatchEvent(new w.Event('pageshow'))
+    await settle()
+    assert.equal(plays.length, 2)
+    labels('Play')
+  })
+  check('A provider error leaves direct streaming links and no downloadable audio', async t => {
+    const { toggle, instances, all, plays, $ } = player(t)
+    toggle()
+    await settle()
+    const widget = instances.at(-1)
+    widget.emit('READY')
+    widget.emit('ERROR')
+    await settle()
+    assert.equal(plays.length, 1)
+    assert.ok(all('[data-player-error]').some(el => !el.closest('[hidden],dialog:not([open])') && el.textContent.trim()))
+    assert.equal(all('audio, a[href*=".mp3"], a[href^="data:audio/"]').length, 0)
+    assert.ok($('a[href*="open.spotify.com/track/2qTCBDQrQHYWhCAJcjznpC"]'))
+    assert.ok($('a[href*="music.apple.com/"][href*="1813529685"]'))
+  })
+  check('A delayed SDK attaches only to the latest request and never autoplays', async t => {
+    const { w, $, all, toggle, Widget, instances, plays } = player(t, '/', false)
+    toggle()
+    const script = $('script[data-soundcloud]')
+    assert.equal(script.src, 'https://w.soundcloud.com/player/api.js')
+    toggle() // Cancel while the script is still loading.
+    toggle()
+    assert.equal(all('script[data-soundcloud]').length, 1)
+    w.SC = { Widget }
+    script.dispatchEvent(new w.Event('load'))
+    await settle()
+    assert.equal(instances.length, 1)
+    assert.equal(instances[0].frame, $('iframe'))
+    assert.equal(plays.length, 0)
+    instances[0].emit('READY')
+    instances[0].emit('READY')
+    assert.equal(plays.length, 1)
+    instances[0].emit('PLAY')
+    w.dispatchEvent(new w.Event('pagehide'))
+    assert.equal(all('iframe').length, 0)
+    w.dispatchEvent(new w.Event('pageshow'))
+    await settle()
+    assert.equal(plays.length, 1)
+  })
+  check('A blocked SDK leaves eight listening destinations and supports an explicit retry', async t => {
+    const { w, $, all, toggle, plays, instances, labels } = player(t, '/', false)
+    toggle()
+    const script = $('script[data-soundcloud]')
+    script.dispatchEvent(new w.Event('error'))
+    await settle()
+    labels('Play')
+    assert.equal(all('iframe, script[data-soundcloud], audio').length, 0)
+    assert.equal(plays.length, 0)
+    assert.equal(instances.length, 0)
+    const links = all('.platforms a')
+    assert.equal(new Set(links.map(a => a.href)).size, 8)
+    for (const link of links) {
+      assert.equal(link.protocol, 'https:')
+      assert.ok(!link.hasAttribute('download'))
+    }
+    toggle()
+    assert.notEqual($('script[data-soundcloud]'), script)
+    assert.equal(all('iframe').length, 1)
+    toggle()
+    assert.equal(all('iframe').length, 0)
   })
 }
-
-check('End, pause and navigation never start a new play on their own', async t => {
-  const { w, inline, track, emit, labels, starts } = await player(t)
-  inline.click()
-  await settle()
-  track.currentTime = track.duration
-  emit('timeupdate')
-  track.pause()
-  emit('ended')
-  await settle()
-  assert.equal(starts.length, 1)
-  labels(/replay/i)
-  inline.click()
-  await settle()
-  assert.equal(track.currentTime, 0)
-  assert.equal(starts.length, 2)
-  inline.click()
-  assert.ok(track.paused)
-  w.dispatchEvent(new w.Event('pagehide'))
-  w.dispatchEvent(new w.Event('pageshow'))
-  await settle()
-  assert.equal(starts.length, 2)
-  assert.ok(track.paused)
-})
-
-check('A rejected play gives feedback and never retries automatically', async t => {
-  const { inline, all, starts, track } = await player(t, '/', true)
-  inline.click()
-  await settle()
-  assert.equal(starts.length, 1)
-  assert.ok(track.paused)
-  assert.ok(all('[data-player-error]').some(el => !el.closest('[hidden],dialog:not([open])') && el.textContent.trim()))
-})

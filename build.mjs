@@ -7,7 +7,8 @@ const root='https://jamaalrandall.com'
 const out=(name,text)=>write('dist/'+name,text)
 const gz=buf=>gzipSync(buf,{level:9}).length
 rmSync('dist',{recursive:true,force:true})
-cpSync('static','dist',{recursive:true})
+// Never publish a listening copy or master, even if dropped into static locally.
+cpSync('static','dist',{recursive:true,filter:file=>!/[.](mp3|wav|wave|aac|aiff?|flac|m4a|ogg|opus)$/i.test(file)})
 const paths=Object.keys(titles)
 for(const id of paths.filter(k=>k!=='build')){
  mkdirSync('dist'+route(id),{recursive:true})

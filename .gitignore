@@ -9,5 +9,12 @@ dist/
 .review/
 reports/
 
-# The artist supplies the full listening copy separately.
-/static/media/jazzman.mp3
+# Never commit the original recording or listening copies.
+*.mp3
+*.wav
+*.m4a
+*.flac
+*.aiff
+*.aac
+*.ogg
+*.opus

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync,readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { Writable } from 'node:stream'
 import { serve } from '../serve.mjs'
 
@@ -20,8 +20,8 @@ async function get(url, range) {
 test('Concurrent playback seeks and page loads return the exact requested bytes', async () => {
   const read = path => readFileSync(new URL('../dist' + path, import.meta.url))
   const pages = ['/', '/engineering/', '/jazzman/', '/ora/', '/isla/', '/snackcheck/', '/build/']
-  const audio = '/media/jazzman.mp3', video = '/media/ORA_Whiteboard_Demo.mp4'
-  const other = existsSync('dist'+audio) ? audio : '/Jamaal_Randall_AI_Creative_Technologist.pdf'
+  const video = '/media/ORA_Whiteboard_Demo.mp4'
+  const other = '/Jamaal_Randall_AI_Creative_Technologist.pdf'
   const media = { [other]: read(other), [video]: read(video) }
 
   for (let round = 0; round < 16; round++) {
@@ -42,7 +42,7 @@ test('Concurrent playback seeks and page loads return the exact requested bytes'
       ][i] ?? [offset + '-' + (offset + 131071), offset, Math.min(n - 1, offset + 131071)]
       const { status, headers, bytes } = await get(path, 'bytes=' + range)
       assert.equal(status, 206)
-      assert.equal(headers['Content-Type'], path === audio ? 'audio/mpeg' : path === video ? 'video/mp4' : 'application/pdf')
+      assert.equal(headers['Content-Type'], path === video ? 'video/mp4' : 'application/pdf')
       assert.equal(headers['Content-Range'], 'bytes ' + start + '-' + end + '/' + n)
       assert.equal(headers['Content-Length'], end - start + 1)
       assert.deepEqual(bytes, original.subarray(start, end + 1))

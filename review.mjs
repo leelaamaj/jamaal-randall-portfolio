@@ -7,11 +7,11 @@ import {route} from './src/pages.mjs'
 
 const read=f=>readFileSync('dist'+f,'utf8')
 const url=f=>{
- const type={'.pdf':'application/pdf','.webp':'image/webp','.svg':'image/svg+xml','.ttf':'font/ttf','.mp4':'video/mp4','.mp3':'audio/mpeg'}[extname(f)]
+ const type={'.pdf':'application/pdf','.webp':'image/webp','.svg':'image/svg+xml','.ttf':'font/ttf','.mp4':'video/mp4'}[extname(f)]
  if(!type)throw Error(f)
  return 'data:'+type+';base64,'+readFileSync('dist'+f).toString('base64')
 }
-const data=Object.fromEntries(readdirSync('dist/media').filter(f=>/^(0[135]-|angle-|reel-|tug-|jazzman[.]mp3$|ORA_)/.test(f)).map(f=>['/media/'+f,url('/media/'+f)]))
+const data=Object.fromEntries(readdirSync('dist/media').filter(f=>/^(0[135]-|angle-|reel-|tug-|ORA_)/.test(f)).map(f=>['/media/'+f,url('/media/'+f)]))
 const routes=Object.keys(titles)
 function body(id){
  const file=read(route(id)+'index.html')
@@ -33,7 +33,7 @@ const script=read('/client.js')
 const review=`<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://w.soundcloud.com/player/api.js; frame-src https://w.soundcloud.com; img-src data:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <script type="text/plain" id="font-license">DM Serif Display license
 ${read('/fonts/OFL.txt')}
 </script>

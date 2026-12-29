@@ -1,4 +1,4 @@
-import {existsSync,readFileSync,statSync} from 'node:fs'
+import {readFileSync,statSync} from 'node:fs'
 import {projects, contacts as c, titles} from './projects.ts'
 const read = f => JSON.parse(readFileSync(f,'utf8'))
 const data = read('static/media/jazzman-features.json')
@@ -23,7 +23,20 @@ export const footer = `<footer class="wrap"><a href="/" class="brand" aria-label
 const img = (file,alt,w,h,attr='loading="lazy"')=>`<img src="/media/${file}" alt="${alt}" width="${w}" height="${h}" ${attr}>`
 const disc = img('jazzman-record.svg','',1000,1000,'')
 const single = 'https://music.apple.com/us/album/jazzman-single/1813529685'
-const hasRecording = existsSync('static/media/jazzman.mp3')
+const services = [
+ ['Spotify','https://open.spotify.com/track/2qTCBDQrQHYWhCAJcjznpC'],
+ ['Apple Music','https://music.apple.com/us/album/jazzman/1813529685?i=1813529686'],
+ ['YouTube','https://youtu.be/3DGrTT_gNW4'],
+ ['SoundCloud','https://soundcloud.com/leelaamajwolfe/jazzman'],
+ ['Amazon Music','https://music.amazon.com/albums/B0F87X79SQ?trackAsin=B0F87WZDGT'],
+ ['TIDAL','https://listen.tidal.com/track/435105927'],
+ ['Deezer','https://www.deezer.com/track/3360849811'],
+ ['Pandora','https://www.pandora.com/TR:159337796']
+]
+const serviceLink = ([name,href])=>`<a href="${href}" target="_blank" rel="noopener noreferrer">${name} ${arrow}</a>`
+const platforms = `<div class="platforms" role="group" aria-label="Listen to JAZZMAN on your music service">
+ ${services.slice(0,3).map(serviceLink).join('')}
+ <details><summary>More<span aria-hidden="true"></span></summary><div>${services.slice(3).map(serviceLink).join('')}</div></details></div>`
 const sleeve = img(projects.find(p=>p.id==='jazzman').image+'.webp','Original JAZZMAN single cover by Lee Wolfé. A black-and-white silhouette in a dim hallway, with a silver emblem at lower left.',1000,1000,'fetchpriority="high" class="sleeve"')
 const recordButton = `<span class="song-action">${vinyl} See the song</span>`
 // The seek strip is a downsampled view of the single's real level measurements.
@@ -38,13 +51,12 @@ const wave = groups.map((power,i)=>{
  const height=Math.max(3,Math.round(34*power/peak))
  return 'M'+(i*4+2)+' '+(18-height/2)+'v'+height
 }).join('')
-const playButton = hasRecording ? `<button type="button" data-play aria-label="Play JAZZMAN by Lee Wolfé">
+const playButton = `<button type="button" data-play aria-label="Play JAZZMAN by Lee Wolfé">
  <span class="play-icon" aria-hidden="true"></span>
  <span class="track-name"><span><span data-action>Play</span> JAZZMAN</span><span class="byline">Lee Wolfé</span></span>
-</button>` : link(single,'Apple Music')
-const feedback = `<p class="player-error" role="status" data-player-error hidden></p>`
+</button>`
+const feedback = `<div data-widget></div><p class="player-error" role="status" data-player-error hidden></p>`
 const player = `<div class="player" role="group" aria-label="JAZZMAN audio player">
- <audio id="track" preload="none" ${hasRecording?'data-src="/media/jazzman.mp3" ':''}data-fallback="${single}" aria-label="JAZZMAN by Lee Wolfé"></audio>
  <div class="player-row">
  ${playButton}
  <div class="wave">
@@ -55,9 +67,10 @@ const player = `<div class="player" role="group" aria-label="JAZZMAN audio playe
  <span class="clock"><span id="elapsed">0:00</span> / 3:12</span>
  <button type="button" class="listen" data-record aria-haspopup="dialog">${recordButton}</button>
  </div>
+ ${platforms}
  ${feedback}
  <button type="button" class="quick-pause" hidden>Pause JAZZMAN</button>
- <noscript><a href="${single}">Listen to JAZZMAN on Apple Music</a></noscript>
+
 </div>`
 const cueList = [
  [0,'Club lights','01-lighting-study','A club in amber light. A woman in red looks straight at us.'],
@@ -76,7 +89,7 @@ const song = `<dialog id="song" aria-labelledby="song-title">
  </div>
  <div class="cuebox"><div id="cue-art"></div>
  <div class="cues">${cueList.map(([s,n,f,alt],i)=>`<button data-cue="${s}" data-image="/media/${f}.webp" data-alt="${alt}" aria-pressed="${!i}"><span>${['0:00','0:13','2:32'][i]}</span>${n}</button>`).join('')}</div>
- <p id="song-notes">${hasRecording?'Press play or explore in silence. ':''}The outer ring traces level, the inner ring follows brightness and the small marks track sound onsets. I paired the recording with three scenes from my AI-assisted video treatment.</p></div>
+ <p id="song-notes">Press play or explore in silence. The outer ring traces level, the inner ring follows brightness and the small marks track sound onsets. I paired the recording with three scenes from my AI-assisted video treatment.</p></div>
  </div>
  </dialog><script id="measurements" type="application/json">${JSON.stringify(data)}</script>`
 function home(){
@@ -122,9 +135,8 @@ function projectPage(p){
 function jazzman(){
  return `<section class="feature"><a class="cover" href="${single}" aria-label="Open JAZZMAN by Lee Wolfé on Apple Music">${sleeve}</a><div>
  <div class="small">Lee Wolfé / May 2, 2025</div><h2>Inside the record</h2>
- <p>I took 193 measurements from my recording and drew them around the grooves. ${hasRecording?'Play the single, then open “See the song” to watch the needle follow the music.':'Open “See the song” to explore the recording second by second.'}</p>
+ <p>I took 193 measurements from my recording and drew them around the grooves. Play the single, then open “See the song” to watch the needle follow the music.</p>
  ${player}
- ${hasRecording?'<p class="hint">'+link(single,'Open in Apple Music')+'</p>':''}
  <noscript>${disc}<p>The outer line shows level and the inner line shows brightness. Dashes mark onsets. My story cues are club lights at 0:00, the audience at 0:13 and the reveal at 2:32.</p></noscript></div></section>
  <section id="study" class="study"><div><div class="small">AI-assisted video treatment</div><h2>The Only Witness</h2>
  <p class="lead">Everyone hears him. Only she can see him.</p>
@@ -182,7 +194,7 @@ function making(r){
  const before=1653622, after=statSync('static/media/jamaal-760.webp').size
  return `<section class="case-top making"><span class="small">Jamaal Randall / Build notes</span><h1>How I built<br>this site<span>.</span></h1>
  <p class="lead">I wanted the first thing you touch on my portfolio to be a piece of my music. Here’s what it costs to put that record on the page.</p></section>
- <section class="feature"><div class="underhood">${disc}</div><div><h2>193 measurements</h2><p>I sampled my recording once a second. A small SVG holds the finished shape, so the browser can draw it before any JavaScript runs. The needle follows the audio clock or the position you choose.</p><p>The record graphic is ${number(statSync('static/media/jazzman-record.svg').size)} bytes. ${hasRecording?'The published build requests the MP3 only when you press play.':'You can explore all 193 measurements without loading any audio.'}</p>${link('/jazzman/','Explore JAZZMAN')}</div></section>
+ <section class="feature"><div class="underhood">${disc}</div><div><h2>193 measurements</h2><p>I sampled my recording once a second. A small SVG holds the finished shape, so the browser can draw it before any JavaScript runs. The needle follows the audio clock or the position you choose.</p><p>The record graphic is ${number(statSync('static/media/jazzman-record.svg').size)} bytes. SoundCloud loads only when you press play. You can explore the record in silence.</p>${link('/jazzman/','Explore JAZZMAN')}</div></section>
  <section class="how"><div><h2>Smaller portrait</h2><p>Same photo, responsive sizes.</p></div><div><p class="lead">${number(before)} → ${number(after)} bytes</p><p>I resized my original 1,024 px PNG and exported WebP at quality 84. The larger 760 px version saves ${(100*(1-after/before)).toFixed(1)}% by file size. A 400 px alternative weighs ${number(statSync('static/media/jamaal-400.webp').size)} bytes.</p></div></section>
  <section class="how"><div><h2>What I measured</h2><p>Static build / ${r.date}</p></div><div>
  <table><caption>Estimated local bytes per page</caption><thead><tr><th scope="col">Page</th><th scope="col">Previous</th><th scope="col">Rebuild</th></tr></thead><tbody>${Object.entries(r.current).map(([path,v])=>`<tr><th scope="row">${path==='/'?'Home':'Engineering'}</th><td>${number(r.previous.pages[path].gzipBytes)}</td><td>${number(v.gzipBytes)}</td></tr>`).join('')}</tbody></table>
