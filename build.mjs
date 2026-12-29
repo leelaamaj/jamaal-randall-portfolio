@@ -28,7 +28,7 @@ function measure(path){
  return {rawBytes:details.reduce((n,v)=>n+v.raw,0),gzipBytes:details.reduce((n,v)=>n+v.compressed,0),jsGzip:gz(read('dist/client.js')),details}
 }
 const current={'/':measure('/'),'/engineering/':measure('/engineering/')}
-const report={date:new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date()),revision:hash.digest('hex').slice(0,12),method:'SHA-256 prefix over both ordered file lists. gzip -9 on HTML, CSS, JS. Count font and unique local img src files at original sizes, including below-fold images. Exclude video, social, favicon, PDF links, external resources and HTTP headers.',previous,current}
+const report={date:new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date()),revision:hash.digest('hex').slice(0,12),method:'SHA-256 prefix over both ordered file lists. gzip -9 on HTML, CSS, JS. Count font and unique local img src files at original sizes, including below-fold images. Exclude user-initiated audio and video, social, favicon, PDF links, external resources and HTTP headers.',previous,current}
 out('measurements.json', JSON.stringify(report,null,2)+'\n')
 mkdirSync('dist/build',{recursive:true})
 out('build/index.html',page('build',report))

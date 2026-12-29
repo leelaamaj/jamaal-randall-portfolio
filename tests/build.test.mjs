@@ -43,6 +43,30 @@ test('Four prior download paths resolve to the same PDF',async()=>{
   assert.equal(headers.Location,contacts.resume)
  }
 })
+test('JAZZMAN loads on demand with the right MIME type and range support',async()=>{
+ const path='/media/jazzman.mp3'
+ if(!existsSync('static'+path)){
+  assert.equal((await request(path)).status,404)
+  for(const p of ['/','/jazzman/']){
+   assert.doesNotMatch(content(p),/data-play[ >]|jazzman\.mp3|autoplay/)
+   assert.match(content(p),/music\.apple\.com\/us\/album\/jazzman-single/)
+   assert.match(content(p),/data-record/)
+  }
+  return
+ }
+ const bytes=readFileSync('dist'+path)
+ assert.equal(bytes.length,4621208)
+ for(const p of ['/','/jazzman/']){
+  const html=content(p)
+  assert.match(html,/<audio id="track" preload="none" data-src="\/media\/jazzman.mp3"/)
+  assert.doesNotMatch(html,/autoplay|(?:\ssrc|href)="[^"]*\.mp3"|audio\/mpeg;base64/)
+ }
+ const r=await request(path,'GET',{range:'bytes=12000-16000'})
+ assert.equal(r.status,206)
+ assert.equal(r.headers['Content-Type'],'audio/mpeg')
+ assert.equal(r.headers['Accept-Ranges'],'bytes')
+ assert.deepEqual(r.body,bytes.subarray(12000,16001))
+})
 test('Movie has no eager source and supports seeking',async()=>{
  assert.ok(!content('/').includes('ORA_Whiteboard_Demo.mp4'))
  const video=content('/ora/').match(/<video [^>]+>/)[0]

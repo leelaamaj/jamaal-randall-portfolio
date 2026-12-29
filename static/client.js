@@ -34,48 +34,160 @@
   }
  }
  function song(){
-  const modal=$('#song'), time=$('#time'), hand=$('#needle')
+  const modal=$('#song'), time=$('#time'), hand=$('#needle'),track=$('#track')
+  const progress=$('#progress'),wave=$('.wave'),elapsed=$('#elapsed'),stamp=$('#stamp')
+  const buttons=all('[data-play]'),errors=all('[data-player-error]'),quick=$('.quick-pause')
   const {duration_seconds,columns,rows}=json('#measurements')
+  const readings=new Map(rows.map(row=>[row[columns.indexOf('t_seconds')],row]))
   const cues=all('[data-cue]')
-  let restore, last
-  function show(s){
-   const row=rows.find(x=>x[columns.indexOf('t_seconds')]===s)
-   const get=key=>row[columns.indexOf(key)]
-   const rms=get('energy_rms_dbfs'),bright=get('spectral_brightness_hz'),onset=get('onset_activity')
+  let restore,lastCue,lastSecond=-1,position=0,pendingSeek=null,finished=false
+  let active=false,offscreen=false,disposed=false,request=0
+
+  function updateControls(playing){
+   active=playing
+   const action=playing?'Pause':finished?'Replay':'Play'
+   for(const button of buttons){
+    button.querySelector('[data-action]').textContent=action
+    button.setAttribute('aria-label',action+' JAZZMAN by Lee Wolfé')
+    button.classList.toggle('playing',playing)
+   }
+   quick.hidden=!offscreen||!playing||modal.open
+  }
+  function notice(message=''){
+   for(const error of errors){
+    error.hidden=!message
+    error.textContent=message
+   }
+  }
+  function draw(seconds,force=false){
+   position=Math.min(duration_seconds,Math.max(0,seconds))
+   const s=Math.floor(position)
+   wave.style.setProperty('--position',(position/duration_seconds*100)+'%')
+   if(modal.open)hand.style.transform='rotate('+360*position/duration_seconds+'deg)'
+   if(lastSecond===s&&!force)return
+   lastSecond=s
    const t=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+   elapsed.textContent=stamp.textContent=t
+   for(const control of [progress,time]){
+    control.value=String(s)
+    control.setAttribute('aria-valuetext',t+' of 3:12')
+   }
+   if(!modal.open)return
+   const row=readings.get(s), get=key=>row[columns.indexOf(key)]
+   const rms=get('energy_rms_dbfs'),bright=get('spectral_brightness_hz'),onset=get('onset_activity')
    $('#level').textContent=rms.toFixed(2)
    $('#bright').textContent=bright.toFixed(1)
    $('#onset').textContent=onset.toFixed(2)
-   $('#stamp').textContent=t
-   time.value=String(s)
-   time.setAttribute('aria-valuetext',t+' of 3:12')
-   hand.style.transform='rotate('+360*s/duration_seconds+'deg)'
    hand.style.setProperty('--intensity',Math.max(.2,Math.min(1,(rms+45)/40)))
    hand.style.setProperty('--bloom',Math.min(28,3+onset*4)+'px')
    hand.style.setProperty('--hue',Math.min(56,14+bright/70))
    const cue=cues.filter(el=>+el.dataset.cue<=s).at(-1)
-   if(cue!==last){
-    last=cue
+   if(cue!==lastCue){
+    lastCue=cue
     cues.forEach(el=>pressed(el,el===cue))
     const image=new Image()
     image.src=asset(cue.dataset.image);image.alt=cue.dataset.alt
     $('#cue-art').replaceChildren(image)
    }
   }
+  function applySeek(){
+   if(disposed||pendingSeek===null||track.readyState<1)return
+   track.currentTime=pendingSeek
+   pendingSeek=null
+  }
+  function seek(s){
+   finished=false
+   pendingSeek=s
+   applySeek()
+   draw(s,true)
+   updateControls(active)
+  }
+  function pause(){
+   request++
+   if(!track.paused)track.pause()
+   updateControls(false)
+  }
+  function failed(){
+   pause()
+   notice('Playback couldn’t start. Try again or ')
+   for(const error of errors){
+    const link=document.createElement('a')
+    link.href=track.dataset.fallback
+    link.textContent='listen on Apple Music'
+    error.append(link,'.')
+   }
+  }
+  // This is the only entry point for audio. Exploring the art never starts a track.
+  async function toggle(){
+   if(active||!track.paused){pause();return}
+   if(finished)seek(0)
+   const attempt=++request
+   notice()
+   updateControls(true)
+   try{
+    if(!track.hasAttribute('src')||track.error){
+     pendingSeek=position||null
+     track.src=asset(track.dataset.src)
+    }
+    await track.play()
+   }catch{
+    if(!disposed&&attempt===request)failed()
+   }
+  }
+  track.onloadedmetadata=applySeek
+  track.ontimeupdate=()=>{
+   if(!disposed&&pendingSeek===null&&!finished)draw(track.currentTime)
+  }
+  track.onplay=()=>{if(!disposed&&!track.paused)updateControls(true)}
+  track.onpause=()=>{if(!disposed&&track.paused)updateControls(false)}
+  track.onended=()=>{
+   // The media event queue can outlive a seek, a replay, or a page change.
+   if(disposed||!track.ended)return
+   finished=true
+   draw(duration_seconds,true)
+   updateControls(false)
+  }
+  track.onerror=()=>{if(!disposed)failed()}
+  buttons.forEach(button=>button.onclick=toggle)
+  quick.onclick=()=>{
+   pause()
+   buttons[0].focus({preventScroll:true})
+  }
+  const observer=buttons.length && 'IntersectionObserver' in window?new IntersectionObserver(([entry])=>{
+   offscreen=!entry.isIntersecting
+   quick.hidden=!offscreen||!active||modal.open
+  }):null
+  observer?.observe(buttons[0])
   bind('[data-record]','click',ev=>{
    restore=ev.currentTarget
-   show(+time.value)
    modal.showModal()
+   quick.hidden=true
+   draw(position,true)
    modal.scrollTop=0
   })
   bind('[data-close]','click',()=>modal.close())
-  modal.addEventListener('close',()=>restore?.focus({preventScroll:true}))
+  modal.addEventListener('close',()=>{
+   if(disposed||modal.open)return
+   pause()
+   restore?.focus({preventScroll:true})
+  })
   modal.onclick=e=>{if(e.target===modal){
    const box=modal.getBoundingClientRect()
    if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom) modal.close()
   }}
-  time.oninput=()=>show(+time.value)
-  cues.forEach(el=>{el.onclick=()=>show(+el.dataset.cue)})
+  for(const control of [progress,time])control.oninput=()=>seek(+control.value)
+  cues.forEach(el=>{el.onclick=()=>seek(+el.dataset.cue)})
+  draw(0)
+  window.addEventListener('pagehide',pause)
+  const releaseNavigation=detach
+  detach=()=>{
+   disposed=true
+   pause()
+   observer?.disconnect()
+   window.removeEventListener('pagehide',pause)
+   if(track.hasAttribute('src')){track.removeAttribute('src');track.load()}
+   releaseNavigation()
+  }
  }
  function comparison(){
   const slider=$('#split'),picture=$('#comparison'),buttons=all('[data-split]')

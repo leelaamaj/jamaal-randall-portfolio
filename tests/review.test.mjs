@@ -40,7 +40,11 @@ test('Offline review navigates all pages, runs demos and never sends a message',
   w.navigator.sendBeacon = block
   w.scrollTo = w.HTMLElement.prototype.scrollIntoView = () => {}
   w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
-  w.HTMLMediaElement.prototype.play = async () => {}
+  const audioStarts=[]
+  w.HTMLMediaElement.prototype.play = async function(){
+    if(this.tagName==='AUDIO')audioStarts.push(this.getAttribute('src'))
+  }
+  w.HTMLMediaElement.prototype.load = () => {}
   w.HTMLMediaElement.prototype.pause = () => {}
   w.HTMLDialogElement.prototype.showModal = function () { this.open = true }
   w.HTMLDialogElement.prototype.close = function () { this.open = false }
@@ -76,6 +80,15 @@ test('Offline review navigates all pages, runs demos and never sends a message',
   }
 
   check('home')
+  assert.equal(audioStarts.length,0)
+  assert.equal($('#track').getAttribute('src'),null)
+  const withRecording=Boolean($('#track').dataset.src)
+  if(withRecording){
+    click('.player [data-play]')
+    assert.equal(audioStarts.length,1)
+    assert.ok(audioStarts[0].startsWith('data:audio/mpeg;base64,'))
+    assert.deepEqual(Buffer.from(audioStarts[0].split(',')[1],'base64'),readFileSync(new URL('../dist/media/jazzman.mp3',import.meta.url)))
+  }else assert.equal(d.querySelector('[data-play]'),null)
   await visit('ora')
   for (const id of ['ask', 'inspect', 'approve']) click('#' + id)
   assert.match($('#turn').textContent, /compare two arrangements/i)
@@ -87,10 +100,17 @@ test('Offline review navigates all pages, runs demos and never sends a message',
   click('[data-case="missing"]')
   assert.match($('#trace').textContent, /insufficient_data/)
   await visit('jazzman')
+  assert.equal($('#track').getAttribute('src'),null)
   click('[data-split="100"]')
   assert.equal($('#split').value, '100')
   click('[data-record]')
   click('[data-cue="13"]')
+  assert.equal(audioStarts.length,withRecording?1:0)
+  if(withRecording){
+    click('#song [data-play]')
+    assert.equal(audioStarts.length,2)
+    assert.equal(audioStarts[0],audioStarts[1])
+  }
   assert.equal($('#stamp').textContent, '0:13')
   assert.ok($('#cue-art img').src.startsWith('data:image/'))
   click('[data-close]')
@@ -102,6 +122,8 @@ test('Offline review navigates all pages, runs demos and never sends a message',
   assert.ok($('#projects'))
   await visit('build')
   await visit('home')
+  assert.equal(audioStarts.length,withRecording?2:0)
+  assert.equal($('#track').getAttribute('src'),null)
   click('[data-record]')
   assert.ok($('#song').open)
   click('[data-close]')
