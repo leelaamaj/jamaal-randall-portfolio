@@ -3,7 +3,7 @@ import './build.mjs'
 import {mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:fs'
 import {extname} from 'node:path'
 import {titles,contacts} from './src/projects.ts'
-import {route} from './src/pages.mjs'
+import {route,spectrum} from './src/pages.mjs'
 
 const read=f=>readFileSync('dist'+f,'utf8')
 const url=f=>{
@@ -36,6 +36,7 @@ const review=`<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://w.soundcloud.com/player/api.js; frame-src https://w.soundcloud.com; img-src data:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+${spectrum}
 <script type="text/plain" id="font-license">DM Serif Display license
 ${read('/fonts/OFL.txt')}
 </script>

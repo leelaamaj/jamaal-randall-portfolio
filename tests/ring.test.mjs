@@ -57,8 +57,111 @@ function portrait(t, reduced = false, spectrum) {
     return path()
   }
   tick(2)
-  return { ring, path, toggle, tick, at }
+  const finish = () => {
+    Object.defineProperty(track, 'ended', { value: true })
+    track.dispatchEvent(new w.Event('ended'))
+    tick(2)
+  }
+  return { ring, path, toggle, tick, at, finish }
 }
+
+function assertQuiet(ring) {
+  const desk = ring.closest('.desk')
+  assert.ok(!desk.classList.contains('resonating'))
+  assert.equal(desk.style.getPropertyValue('--reach'), '')
+}
+
+check('Only the ring rotates slowly and the spread follows the recording across seeks', t => {
+  const { ring, toggle, at, tick, finish } = portrait(t)
+  const desk = ring.closest('.desk')
+  const grooves = ring.querySelector('.grooves')
+  const angle = () => parseFloat(grooves.style.transform.match(/rotate\(([-.\d]+)deg\)/)?.[1])
+  const reach = () => parseFloat(desk.style.getPropertyValue('--reach'))
+  assertQuiet(ring)
+  toggle()
+  at(2)
+  assert.ok(desk.classList.contains('resonating'))
+  const start = reach(), initial = angle()
+  at(3)
+  const rotation = Math.abs(angle() - initial)
+  assert.ok(rotation > 0 && rotation < 45, 'a small turn in one second')
+  assert.equal(ring.style.transform, '')
+  assert.equal(ring.querySelector('img').style.transform, '')
+  at(65)
+  const mid = [angle(), reach()]
+  tick(90)
+  assert.deepEqual([angle(), reach()], mid, 'a stalled recording holds the scene')
+  at(175)
+  assert.ok(start >= 0 && start < mid[1] && mid[1] < reach() && reach() <= 1)
+  at(65)
+  assert.deepEqual([angle(), reach()], mid, 'a backward seek restores the same scene')
+  toggle()
+  assertQuiet(ring)
+  const paused = grooves.style.transform
+  tick(60)
+  assert.equal(grooves.style.transform, paused)
+  toggle()
+  at(190)
+  finish()
+  assertQuiet(ring)
+})
+
+check('Music continues to spread across the Work face while the portrait is hidden', async t => {
+  const { ring, toggle, at } = portrait(t)
+  const desk = ring.closest('.desk')
+  const w = ring.ownerDocument.defaultView
+  toggle()
+  at(4)
+  const early = parseFloat(desk.style.getPropertyValue('--reach'))
+  const changed = new Promise(resolve => w.addEventListener('hashchange', resolve, { once: true }))
+  desk.querySelector('.view-work').click()
+  await changed
+  assert.ok(ring.closest('[hidden]'))
+  assert.equal(desk.querySelector('#work').hidden, false)
+  at(135)
+  assert.ok(desk.classList.contains('resonating'))
+  assert.ok(parseFloat(desk.style.getPropertyValue('--reach')) > early)
+  toggle()
+  assertQuiet(ring)
+})
+
+check('A bass hit travels from the portrait to distant contours before fading', t => {
+  const fps = 30, bands = 16, frames = fps * 10, stride = bands + 2
+  const bytes = Buffer.alloc(frames * stride)
+  bytes[7 * fps * stride + bands + 1] = 255
+  const { ring, toggle, at } = portrait(t, false, {
+    fps, bands, frames, data: bytes.toString('base64')
+  })
+  const w = ring.ownerDocument.defaultView
+  const sheet = ring.closest('.desk').querySelector('.sound-field')
+  const print = ring.closest('.paper').querySelector('.sound-print')
+  const size = (node, props) => {
+    for (const [k, value] of Object.entries(props)) Object.defineProperty(node, k, { value })
+  }
+  size(sheet, { clientWidth: 1000, clientHeight: 700 })
+  size(ring.closest('.paper'), { offsetWidth: 900, offsetHeight: 560 })
+  size(ring, { offsetWidth: 400, offsetHeight: 400, offsetLeft: 500, offsetTop: 90 })
+  // Record drawing calls without requiring a native canvas library.
+  const widths = []
+  let copies = 0
+  w.CanvasRenderingContext2D = class {}
+  sheet.getContext = () => ({
+    setTransform() {}, clearRect() { widths.length = 0 },
+    translate(x, y) { assert.deepEqual([x, y], [700, 290]) },
+    createRadialGradient() { return { addColorStop() {} } },
+    beginPath() {}, closePath() {}, arc() {}, fill() {}, fillRect() {},
+    lineTo(x, y) { assert.ok(Number.isFinite(x) && Number.isFinite(y)) },
+    stroke() { widths.push(this.lineWidth) }
+  })
+  print.getContext = () => ({ clearRect() {}, drawImage(source) { assert.equal(source, sheet); copies++ } })
+  toggle()
+  const strongest = seconds => { at(seconds); return widths.indexOf(Math.max(...widths)) }
+  const near = strongest(7.1), far = strongest(7.7)
+  assert.ok(near >= 0 && near < 10 && far > near + 20)
+  assert.equal(strongest(7.1), near)
+  assert.ok(copies >= 3)
+  toggle()
+})
 
 // Check every spoke in portrait coordinates, allowing for SVG rounding.
 function measure(d, size = 56) {
@@ -162,12 +265,15 @@ check('The beat changes bar lengths within a second while every base stays fixed
 })
 
 check('Reduced motion keeps a static circle while the recording plays', t => {
-  const { path, toggle, at } = portrait(t, true)
+  const { path, toggle, at, ring } = portrait(t, true)
   const idle = path()
+  const grooves = ring.querySelector('.grooves'), still = grooves.style.transform
   measure(idle)
   toggle()
   assert.equal(at(2), idle)
   assert.equal(at(89), idle)
+  assert.equal(grooves.style.transform, still)
+  assertQuiet(ring)
 })
 
 check('Editor size and motion controls keep the bars outside the portrait', async t => {
@@ -184,7 +290,9 @@ check('Editor size and motion controls keep the bars outside the portrait', asyn
   const still = path()
   assert.equal(at(15), still)
   assert.equal(at(75), still)
+  assertQuiet(ring)
   ring.removeAttribute('data-no-motion')
   await settle()
   assert.notEqual(at(45), still)
+  assert.ok(ring.closest('.desk').classList.contains('resonating'))
 })

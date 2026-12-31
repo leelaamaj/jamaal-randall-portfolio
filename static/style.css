@@ -383,6 +383,7 @@ html:not(.js) .player-row{display:none}
 
 .mono { color:var(--blue) }
 .desk {
+  position:relative; isolation:isolate;
   background:
     linear-gradient(119deg,transparent 2%,#fdfaf777 15%,transparent 27% 39%,#faf8f755 52%,transparent 62%),
     linear-gradient(140deg,#d8d4ce,#edeae6 43%,#d8d2cc 78%,#e9e6e2);
@@ -414,6 +415,53 @@ html:not(.js) .player-row{display:none}
 }
 .desk:before { position:fixed; opacity:.075 }
 .paper:before { z-index:-1 }
+/* The same field is seen at full strength on the desk and faintly in the paper. */
+.case.jazzman { isolation:isolate }
+.sound-field,.sound-print {
+  position:absolute; inset:0; width:100%; height:100%; z-index:-2; pointer-events:none;
+  opacity:0; transition:opacity .65s ease;
+}
+.sound-print {
+  border-radius:inherit;
+  mask-image:radial-gradient(circle at var(--origin,75% 41%),#000 14%,#000b 34%,#0006 62%,#0009);
+}
+.case.jazzman .sound-field { position:fixed }
+.grooves [data-orbit] { opacity:0 }
+@media(prefers-reduced-motion:no-preference){
+  .desk.resonating .sound-field { opacity:1 }
+  .desk.resonating .sound-print { opacity:.24 }
+  .case.jazzman.resonating .sound-field { opacity:.12 }
+  .resonating .grooves [data-orbit] { opacity:1 }
+  .resonating .grooves { will-change:transform; transform-origin:center }
+  .resonating .card-base:before {
+    content:""; position:absolute; inset:-1px 0 auto; height:1px;
+    background:linear-gradient(90deg,transparent,var(--blue) 18%,var(--blue) 84%,transparent);
+    opacity:calc(.58 * var(--reach) + .4 * var(--beat));
+    transform:scaleX(min(1, var(--reach) * 1.55)); transform-origin:var(--source-x,50%) center;
+  }
+  .resonating .brand-ink {
+    scale:calc(1 + .065 * var(--echo));
+    filter:drop-shadow(0 0 calc(var(--echo) * 12px) color-mix(in srgb,var(--blue) 54%,transparent));
+  }
+  .resonating .who h1 span {
+    text-shadow:0 0 calc(14px * var(--echo)) color-mix(in srgb,var(--blue) 65%,transparent);
+  }
+  .resonating .profiles a svg,.resonating .more-links svg,.resonating .address svg {
+    color:color-mix(in srgb,var(--blue) calc(100% * var(--arrival)),var(--ink));
+    translate:calc(3px * var(--echo)) calc(-3px * var(--echo));
+  }
+  .resonating .view-work:not(:hover),.resonating .player .play-icon {
+    background:color-mix(in srgb,var(--blue) calc(68% * var(--arrival) + 27% * var(--echo)),var(--ink));
+    box-shadow:0 0 calc(26px * var(--echo)) color-mix(in srgb,var(--blue) 48%,transparent);
+  }
+  .resonating .platter {
+    border-radius:50%;
+    box-shadow:0 0 calc(16px + 32px * var(--beat)) color-mix(in srgb,var(--blue) calc(45% * var(--reach)),transparent);
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .sound-field,.sound-print { display:none }
+}
 .paper a { text-decoration:none }
 .paper .player-error a { text-decoration:underline }
 .paper :where(.save,.go-home,.card-actions a,.profiles a,.more-links a,.address,.city,.service-options>a) {
@@ -434,7 +482,7 @@ html:not(.js) .player-row{display:none}
 .brand-ink { display:flex; color:var(--blue) }
 .jr { width:7.35cqw; height:auto; transform:translate(-.45cqw,.4cqw) }
 .paper .save { margin-top:calc(.95cqw - 22px); gap:.6em; text-shadow:0 0 5px var(--paper) }
-.paper .save svg { background:var(--paper); border-radius:25%; width:1.23em; height:1.23em; stroke-width:1.5 }
+.paper .save svg { width:1.23em; height:1.23em; stroke-width:1.5 }
 .save:hover svg { transform:translateY(3px) }
 .go-home { font-size:1em; margin-top:calc(.95cqw - 22px) }
 .go-home:hover svg { transform:translateX(-4px) }
@@ -467,6 +515,7 @@ section[data-face]:focus { outline:none }
 .view-work:active { transform:translateY(0) }
 .portrait-ring {
   display:grid; grid-template: minmax(0,1fr) / minmax(0,1fr); place-items:center; position:relative;
+  overflow:clip;
   width:104%; margin:-9.65cqw 0 0 -2.55%; aspect-ratio:1; color:var(--blue); border-radius:50%;
 }
 .portrait-ring .grooves {

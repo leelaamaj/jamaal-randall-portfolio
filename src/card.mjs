@@ -46,6 +46,7 @@ const portrait = `<a class="portrait-ring" href="#about" aria-label="About Jamaa
       </radialGradient>
     </defs>
     <circle cx="320" cy="320" r="187.2" stroke-width="1.5" opacity=".4"/>
+    <circle data-orbit cx="320" cy="320" r="187.2" pathLength="100" stroke-dasharray="7 2 1 90" stroke-linecap="round" stroke-width="3.5"/>
     <circle data-bloom cx="320" cy="320" r="318" fill="url(#portrait-glow)" stroke="none" opacity="0"/>
     <path data-bars stroke="url(#portrait-ink) currentColor" stroke-width="4.4" stroke-linecap="round"/>
     <path data-peaks stroke-width="4.6" stroke-linecap="round" opacity="0"/>
@@ -90,7 +91,9 @@ function about() {
 }
 
 export function card(parts) {
-  return `<div class="card-hitbox"><div class="paper">
+  return `<canvas class="sound-field" aria-hidden="true"></canvas>
+  <div class="card-hitbox"><div class="paper">
+    <canvas class="sound-print" aria-hidden="true"></canvas>
     <header class="card-top">
       <span class="brand-ink">${mark}</span>
       <a class="go-home" href="/#main">${back} Back to card</a>
@@ -129,6 +132,5 @@ export function card(parts) {
     </div>
   </div></div>
   <button type="button" class="quick-pause" hidden>Pause JAZZMAN</button>
-  <script type="application/json" id="spectrum">${JSON.stringify(parts.spectrum)}</script>
   ${parts.song}`
 }

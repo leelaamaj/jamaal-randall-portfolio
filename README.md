@@ -8,7 +8,7 @@ This branch presents Jamaal’s portfolio as a digital business card. It starts 
 - **View work** opens a short list of O.R.A., JAZZMAN, Isla and SnackCheck. Each entry opens the full project. **All work** returns to the list.
 - **Portrait** opens a short biography and experience. **Back to card** or Escape brings back the front. Direct links to `/#work`, `/#about`, `/#contact`, `/#experience` and `/#offers` still work.
 - **Save contact** downloads a vCard with public professional details. **Email me** opens the default email app. The form is under About, then Contact. It submits only on the production domain.
-- **Play** starts the JAZZMAN recording on demand. The 144 blue bars around the portrait respond to the music while the center stays fixed. With reduced motion enabled the ring stays still. Changing card sections keeps the same player. Opening a separate project stops it.
+- **Play** starts JAZZMAN. The 144 bars turn slowly around the still portrait. Ripples spread across the card and background as the track plays. Changing card sections keeps the same player. Opening a separate project stops it. On the JAZZMAN project page the ripples start at the cover art.
 - **Cover art** opens the record visualizer. Seek through the waveform or select a scene. **Track title** opens eight listening destinations and a link to the full project.
 - **Résumé**, **LinkedIn** and **GitHub** stay available along the bottom.
 
@@ -41,6 +41,8 @@ Playback tests simulate native audio and SoundCloud events, including rapid canc
 ## Files and media
 
 The portrait spectrum follows the audio clock. Each frame in `src/portrait-spectrum.json` stores 16 frequency bands, a broadband transient and a separate bass impact value at 30 frames per second. The player interpolates these samples and reads the last four frames for the falling peak markers. A fast attack in the 40–122 Hz range pushes the bars outward while sustained notes leave room for the next kick. The portrait’s `data-bass` setting controls the extra movement from 0 to 100 and defaults to 80.
+
+The ring turns once every 52 seconds of playback. Each contour samples an earlier point in the recording according to its distance from the center. Seeking moves both the ring and the waves to the selected point. Pausing or ending the track fades the paper back to its original color. Reduced motion or the editor’s motion switch disables both effects.
 
 To regenerate the measurements, decode the approved MP3 to a 44.1 kHz stereo 16-bit PCM WAV and run `python3 scripts/spectrum.py /path/to/song.wav` with NumPy installed. The WAV stays outside the repository.
 

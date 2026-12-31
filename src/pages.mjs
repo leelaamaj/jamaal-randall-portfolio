@@ -3,6 +3,7 @@ import {readFileSync,statSync} from 'node:fs'
 import {projects, contacts as c, titles} from './projects.ts'
 const read = f => JSON.parse(readFileSync(f,'utf8'))
 const data = read('static/media/jazzman-features.json')
+export const spectrum = `<script type="application/json" id="spectrum">${JSON.stringify(read('src/portrait-spectrum.json'))}</script>`
 const cases = read('src/snackcheck.json').examples
 const root = 'https://jamaalrandall.com'
 const arrow = '<svg class="arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20 20 4M5 4h15v15"/></svg>'
@@ -102,7 +103,7 @@ const form = `<form id="inquiry" name="portfolio-inquiry" method="POST" action="
  <label class="wide">Message<textarea name="message" rows="3" required maxlength="4000"></textarea></label>
  <div class="wide"><button class="solid" type="submit">Send message ${arrow}</button><p id="status" role="status"></p></div></form>`
 function home(){
- return card({form, song, sleeve, playButton, wave, feedback, platforms, spectrum:read('src/portrait-spectrum.json')})
+ return card({form, song, sleeve, playButton, wave, feedback, platforms})
 }
 const back = `<a href="/#work" class="back">← All work</a>`
 const index = p => '0'+(projects.indexOf(p)+1)
@@ -115,7 +116,8 @@ function projectPage(p){
  <a class="next" href="/${next.id}/"><span class="small">Next project / ${index(next)}</span><span>${next.name} ${arrow}</span></a></article>`
 }
 function jazzman(){
- return `<section class="feature"><a class="cover" href="${single}" aria-label="Open JAZZMAN by Lee Wolfé on Apple Music">${sleeve}</a><div>
+ return `<canvas class="sound-field" aria-hidden="true"></canvas>
+ <section class="feature"><a class="cover" href="${single}" aria-label="Open JAZZMAN by Lee Wolfé on Apple Music">${sleeve}</a><div>
  <div class="small">Lee Wolfé / May 2, 2025</div><h2>Inside the record</h2>
  <p>I took 193 measurements from my recording and drew them around the grooves. Play the single, then open “See the song” to watch the needle follow the music.</p>
  ${player}
@@ -203,6 +205,7 @@ export function page(id,report){
 <meta name="theme-color" content="#f8f6f1"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/Display.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/style.css">
 <script type="application/ld+json">${JSON.stringify(schema)}</script>
+${id==='home'||id==='jazzman'?spectrum:''}
 <script src="/client.js" defer></script>
 </head><body data-page="${id}">${id==='home'?'':header(id)}<main class="${id==='home'?'desk':'wrap'}" id="main" tabindex="-1">${content}</main>${id==='home'?'':footer}</body></html>`
 }

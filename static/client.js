@@ -7,16 +7,152 @@
  const asset = name=>window.portfolioMedia?.[name] || name
  const pressed = (el,condition)=>el.setAttribute('aria-pressed',String(condition))
  let detach = ()=>{}
- // Only the tips move. Each frame comes from the song clock, including after a seek.
+ // The paper gets a faint, cropped impression of the same waves as the desk.
+ // Measure before the hover transform so the print stays pinned to the photo.
+ function soundField(stage,source){
+  const sheet=stage.querySelector('.sound-field'),paper=stage.querySelector('.paper')
+  const print=stage.querySelector('.sound-print')
+  const directions=Array.from({length:180},(_,i)=>{
+   const a=i*Math.PI/90
+   return {a,x:Math.cos(a),y:Math.sin(a)}
+  })
+  let ctx,ink,width,height,ratio,cx,cy,far,rim,card,accent,dirty=true,last=-1
+  let anchor
+  const resize=()=>{dirty=true;last=-1}
+  const observer=window.ResizeObserver&&new ResizeObserver(resize)
+  for(const node of [stage,source,paper])if(node)observer?.observe(node)
+  window.addEventListener('resize',resize)
+  if(!paper)window.addEventListener('scroll',resize,{passive:true})
+  const locate=node=>{
+   let x=0,y=0
+   for(let el=node;el&&el!==stage;el=el.offsetParent){
+    x+=el.offsetLeft
+    y+=el.offsetTop
+   }
+   return {x,y,w:node.offsetWidth,h:node.offsetHeight}
+  }
+  function measure(){
+   width=sheet.clientWidth
+   height=sheet.clientHeight
+   if(!width||!height||!window.CanvasRenderingContext2D)return false
+   ctx??=sheet.getContext('2d')
+   if(print)ink??=print.getContext('2d')
+   if(!ctx)return false
+   ratio=Math.min(window.devicePixelRatio||1,1.65,Math.sqrt(2600000/(width*height)))
+   const fit=(canvas,w,h)=>{
+    const W=Math.round(w*ratio),H=Math.round(h*ratio)
+    if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
+   }
+   fit(sheet,width,height)
+   if(paper){
+    card=locate(paper)
+    fit(print,card.w,card.h)
+    const box=locate(source)
+    if(box.w){
+     anchor={x:(box.x+box.w/2-card.x)/card.w,y:(box.y+box.h/2-card.y)/card.h,
+      r:box.w*(Number(source.dataset.portraitSize)||56)/200/card.w}
+    }
+    const point=anchor||(width<=700?{x:.5,y:.25,r:.17}:{x:.75,y:.41,r:.13})
+    cx=card.x+point.x*card.w
+    cy=card.y+point.y*card.h
+    rim=point.r*card.w
+    print.style.setProperty('--origin',point.x*100+'% '+point.y*100+'%')
+    paper.style.setProperty('--source-x',point.x*100+'%')
+   }else{
+    const box=source.getBoundingClientRect()
+    cx=box.left+box.width/2
+    cy=Math.min(height,Math.max(0,box.top+box.height/2))
+    rim=Math.min(120,box.width*.32)
+   }
+   far=Math.hypot(Math.max(cx,width-cx),Math.max(cy,height-cy))
+   const hex=getComputedStyle(stage).getPropertyValue('--blue').trim()
+   const rgb=(/^#[0-9a-f]{6}$/i.test(hex)?hex:'#1727f5').slice(1).match(/../g).map(s=>parseInt(s,16))
+   // Blend the user's accent into moonlight at the crest and ink in the trough.
+   accent=(tint,mix,alpha)=>'rgba('+rgb.map((v,i)=>Math.round(v+(tint[i]-v)*mix)).join(',')+','+alpha+')'
+   dirty=false
+   return true
+  }
+  function draw(time,reach,hit,read){
+   // Keep the SVG smooth at display speed. The wider field follows the 30 Hz analysis.
+   const frame=Math.floor(time*30)
+   if(last===frame&&!dirty)return
+   last=frame
+   if(dirty&&!measure())return
+   const dark=[7,9,45],ice=[116,232,255],mist=[222,222,255]
+   const front=rim+reach*(far*1.24-rim)
+   const unit=Math.max(7,far/74)
+   const light=Math.min(1,time/4)
+   ctx.setTransform(ratio,0,0,ratio,0,0)
+   ctx.clearRect(0,0,width,height)
+   ctx.translate(cx,cy)
+   const glow=ctx.createRadialGradient(0,0,0,0,0,front+unit*3)
+   glow.addColorStop(0,accent(ice,.8,.62))
+   glow.addColorStop(.27,accent(ice,.15+.17*hit,.85))
+   glow.addColorStop(.61,accent(dark,.72,.96))
+   glow.addColorStop(.82,accent(dark,.57,.94))
+   glow.addColorStop(.94,accent(mist,.38,.58))
+   glow.addColorStop(1,accent(mist,.8,0))
+   ctx.globalAlpha=light
+   ctx.fillStyle=glow
+   ctx.fillRect(-cx,-cy,width,height)
+
+   // More distant contours sample an older instant of the recording. A single
+   // kick moves across the scene, even when playback jumps into a later verse.
+   const waves=Math.min(80,Math.ceil((front-rim)/unit))
+   const bright=accent(ice,.93,1),pale=accent(mist,.98,1)
+   for(let i=0;i<waves;i++){
+    const distance=i*unit
+    const delay=distance/far
+    const {bass,treble}=read(delay)
+    const edge=Math.min(1,(front-rim-distance)/(6*unit))
+    const t=time*.57-delay*8
+    const weave=1.8*Math.sin(i*.32-t*.68)
+    const power=light*edge*Math.min(1,(i+1)/5)
+    const radius=rim+distance+unit*(weave*.66+1.4*bass)
+    const amplitude=unit*(1.2+delay*2.2+treble*.9)
+    const contour=a=>radius+amplitude*(Math.sin(3*a+t)+.58*Math.cos(5*a-t*.8+weave*.3)+.3*Math.sin(9*a+t*2))
+    ctx.beginPath()
+    for(const {a,x,y} of directions){
+     const r=contour(a)
+     ctx.lineTo(x*r,y*r)
+    }
+    ctx.closePath()
+    ctx.strokeStyle=i%4===0?bright:pale
+    ctx.globalAlpha=power*(.12+.13*treble+.34*bass+(i%4===0?.17:0))
+    ctx.lineWidth=.65+.48*bass
+    ctx.stroke()
+    // Short glints along the wavefront pick up the high end of the track.
+    ctx.fillStyle=pale
+    ctx.globalAlpha=power*(.28+.50*treble)
+    for(let k=0;k<5;k++){
+     const a=2*Math.PI*(i*.618+k*.2)+t*(.13+.02*k)
+     const r=contour(a)
+     ctx.beginPath()
+     ctx.arc(Math.cos(a)*r,Math.sin(a)*r,.55+treble*.85+bass*.48,0,Math.PI*2)
+     ctx.fill()
+    }
+   }
+   if(ink){
+    ink.clearRect(0,0,print.width,print.height)
+    ink.drawImage(sheet,card.x*ratio,card.y*ratio,card.w*ratio,card.h*ratio,0,0,print.width,print.height)
+   }
+  }
+  return {draw,resize,destroy(){
+   observer?.disconnect()
+   window.removeEventListener('resize',resize)
+   window.removeEventListener('scroll',resize)
+  }}
+ }
  function portraitSpectrum(ring,clock){
   const {fps,bands,frames,data}=json('#spectrum')
   const bytes=atob(data),stride=bands+2,levels=new Float32Array(bands+1)
-  const bars=ring.querySelector('[data-bars]'),outline=ring.querySelector('.grooves circle')
-  const peaks=ring.querySelector('[data-peaks]'),bloom=ring.querySelector('[data-bloom]')
-  const stops=ring.querySelectorAll('#portrait-ink stop')
-  const face=ring.closest('[data-face]')
+  const stage=$('.desk')||$('.case.jazzman'),source=ring||$('.feature .cover')
+  const field=soundField(stage,source)
+  const grooves=ring?.querySelector('.grooves'),bars=grooves?.querySelector('[data-bars]')
+  const peaks=grooves?.querySelector('[data-peaks]'),bloom=grooves?.querySelector('[data-bloom]')
+  const face=ring?.closest('[data-face]')
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
-  const points=Array.from({length:144},(_,i)=>{
+  const points=Array.from({length:ring?144:0},(_,i)=>{
    const a=i*Math.PI/72-Math.PI/2
    const x=Math.cos(a),y=Math.sin(a)
    const at=r=>(320+x*r).toFixed(1)+' '+(320+y*r).toFixed(1)
@@ -33,14 +169,20 @@
   })
   let playing=false,raf=0,last=-1,base,span,gain
   function layout(){
-   const size=Math.min(78,Math.max(44,Number(ring.dataset.portraitSize)||56))
-   gain=Math.min(100,Math.max(0,Number(ring.dataset.bass??80)))/100
+   field.resize()
+   last=-1
+   gain=Math.min(100,Math.max(0,Number(source.dataset.bass??80)))/100
+   if(!grooves)return
+   const size=Math.min(78,Math.max(44,Number(source.dataset.portraitSize)||56))
    base=3.2*size+16
    span=Math.min(118,302-base)
-   outline.setAttribute('r',base-8)
-   stops.forEach((stop,i)=>stop.setAttribute('offset',(base+span*i/2)/320))
+   grooves.querySelectorAll('circle:not([data-bloom])').forEach(c=>c.setAttribute('r',base-8))
+   grooves.querySelectorAll('#portrait-ink stop').forEach((stop,i)=>stop.setAttribute('offset',(base+span*i/2)/320))
    for(const p of points)p.start='M'+p.at(base)+'L'
-   last=-1
+  }
+  const quiet=()=>{
+   stage.classList.remove('resonating')
+   for(const key of ['--reach','--beat','--echo','--arrival'])stage.style.removeProperty(key)
   }
   function paint(live){
    const time=live?Math.max(0,Math.min(frames-1,clock()*fps)):-1
@@ -48,9 +190,9 @@
    last=time
    let kick=0,peak=0
    if(live){
-    const frame=Math.floor(time),mix=time-frame
     const sample=(j,ago=0)=>{
-     const a=(frame-ago)*stride+j,b=Math.min(a+stride,bytes.length-stride+j)
+     const instant=Math.max(0,time-ago),frame=Math.floor(instant),mix=instant-frame
+     const a=frame*stride+j,b=Math.min(a+stride,bytes.length-stride+j)
      return (bytes.charCodeAt(a)*(1-mix)+bytes.charCodeAt(b)*mix)/255
     }
     for(let j=0;j<=bands;j++)levels[j]=sample(j)
@@ -58,10 +200,29 @@
     // A short peak hold leaves a dotted contour as the bars fall back.
     // Read past samples directly so pause, seeking and slow displays agree.
     peak=kick
-    for(let n=1;n<=4&&n<=frame;n++){
+    for(let n=1;n<=4&&n<=time;n++){
      peak=Math.max(peak,gain*sample(bands+1,n)*(1-.05*n*n))
     }
-   }
+    const seconds=time/fps
+    const reach=1-Math.pow(1-time/(frames-1),1.65)
+    const arrival=Math.min(1,Math.max(0,(reach-.23)*2.15))
+    const delayed=distance=>{
+     const lag=distance*fps*1.15
+     const bass=gain*(sample(bands+1,lag)+sample(bands+1,lag+1)+sample(bands+1,lag+2))/3
+     const treble=(sample(bands,lag)+sample(12,lag)+sample(14,lag))/3
+     return {bass,treble}
+    }
+    const echo=delayed(.54)
+    stage.classList.add('resonating')
+    stage.style.setProperty('--reach',reach.toFixed(4))
+    stage.style.setProperty('--arrival',arrival.toFixed(3))
+    stage.style.setProperty('--beat',peak.toFixed(3))
+    stage.style.setProperty('--echo',(arrival*(.84*echo.bass+.16*echo.treble)).toFixed(3))
+    field.draw(seconds,reach,peak,delayed)
+    if(!grooves||face.hidden)return
+    grooves.style.transform='rotate('+(seconds*360/52).toFixed(3)+'deg)'
+   }else quiet()
+   if(!grooves)return
    let path='',caps=''
    for(const p of points){
     const level=levels[p.lo]*(1-p.mix)+levels[p.hi]*p.mix
@@ -82,12 +243,12 @@
   function refresh(){
    if(raf)window.cancelAnimationFrame(raf)
    raf=0
-   if(!playing||reduce.matches||ring.hasAttribute('data-no-motion'))paint(false)
-   else if(!face.hidden&&!document.hidden&&window.requestAnimationFrame)tick()
+   if(!playing||reduce.matches||source.hasAttribute('data-no-motion'))paint(false)
+   else if(!document.hidden&&window.requestAnimationFrame)tick()
   }
   const changes=new MutationObserver(()=>{layout();refresh()})
-  changes.observe(ring,{attributeFilter:['data-portrait-size','data-bass','data-no-motion']})
-  changes.observe(face,{attributeFilter:['hidden']})
+  changes.observe(source,{attributeFilter:['data-portrait-size','data-bass','data-no-motion']})
+  if(face)changes.observe(face,{attributeFilter:['hidden']})
   reduce.addEventListener('change',refresh)
   document.addEventListener('visibilitychange',refresh)
   layout()
@@ -96,6 +257,8 @@
    play(value){playing=value;refresh()},
    destroy(){
     if(raf)window.cancelAnimationFrame(raf)
+    quiet()
+    field.destroy()
     changes.disconnect()
     reduce.removeEventListener('change',refresh)
     document.removeEventListener('visibilitychange',refresh)
@@ -221,7 +384,7 @@
   let restore,lastCue,lastSecond=-1,position=0,finished=false
   let active=false,pending=false,offscreen=false,disposed=false,request=0
   let recording=null,stream=typeof window.Audio!=='function',queuedSeek=null
-  const spectrum=ring&&portraitSpectrum(ring,()=>recording?.currentTime??position)
+  const spectrum=portraitSpectrum(ring,()=>recording?.currentTime??position)
 
   function updateControls(playing){
    active=playing
