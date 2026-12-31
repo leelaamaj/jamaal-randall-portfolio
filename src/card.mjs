@@ -33,8 +33,9 @@ function miniPlayer({playButton, wave, sleeve, platforms, feedback}) {
 }
 
 const portrait = `<a class="portrait-ring" href="#about" aria-label="About Jamaal Randall">
-  <svg class="grooves" aria-hidden="true" viewBox="-320 -320 640 640" fill="none" stroke="currentColor">
-    <circle r="218" stroke-dasharray="1 5" stroke-width="60"/>
+  <svg class="grooves" aria-hidden="true" viewBox="0 0 640 640" fill="none" stroke="currentColor" width="640" height="640">
+    <circle cx="320" cy="320" r="187.2" stroke-width="1.5" opacity=".4"/>
+    <path data-bars stroke-width="4.2" stroke-linecap="round"/>
   </svg>
   <img src="/media/jamaal-760.webp" alt="Jamaal Randall smiling" width="760" height="760" srcset="/media/jamaal-400.webp 400w, /media/jamaal-760.webp 760w" sizes="(max-width: 700px) 36vw, 290px" fetchpriority="high">
   <span>About me ${up}</span>
@@ -115,5 +116,6 @@ export function card(parts) {
     </div>
   </div></div>
   <button type="button" class="quick-pause" hidden>Pause JAZZMAN</button>
+  <script type="application/json" id="spectrum">${JSON.stringify(parts.spectrum)}</script>
   ${parts.song}`
 }

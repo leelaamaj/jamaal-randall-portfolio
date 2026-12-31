@@ -7,36 +7,80 @@
  const asset = name=>window.portfolioMedia?.[name] || name
  const pressed = (el,condition)=>el.setAttribute('aria-pressed',String(condition))
  let detach = ()=>{}
- // A static engraving, with two separately rotating layers. Generate it once
- // rather than shipping thousands of coordinates or redrawing every frame.
- function engrave(svg){
-  const tau=2*Math.PI
-  const polar=(a,r)=>[Math.cos(a)*r, Math.sin(a)*r].map(n=>+n.toFixed(1)).join(' ')
-  const path=(d,width,opacity)=>{
-   const line=document.createElementNS(svg.namespaceURI,'path')
-   line.setAttribute('d',d)
-   line.setAttribute('stroke-width',width)
-   line.setAttribute('opacity',opacity)
-   return line
+ // Only the tips move. Each frame comes from the song clock, including after a seek.
+ function portraitSpectrum(ring,clock){
+  const {fps,bands,frames,data}=json('#spectrum')
+  const bytes=atob(data),stride=bands+1,levels=new Float32Array(stride)
+  const bars=ring.querySelector('[data-bars]'),outline=ring.querySelector('.grooves circle')
+  const face=ring.closest('[data-face]')
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+  const points=Array.from({length:144},(_,i)=>{
+   const a=i*Math.PI/72-Math.PI/2
+   const x=Math.cos(a),y=Math.sin(a)
+   const at=r=>(320+x*r).toFixed(1)+' '+(320+y*r).toFixed(1)
+   // Mirror the spectrum, with bass at the sides and treble at the top.
+   const side=Math.min(i,144-i)
+   const f=side<=36?(36-side)*(bands-1)/36:(side-36)*(bands-4)/36
+   const lo=Math.floor(f),hi=Math.min(lo+1,bands-1)
+   const detail=(side*7+3)%bands
+   const idle=bytes.charCodeAt(Math.floor(side*(frames-1)/72)*stride+bands)
+   return {at,lo,hi,mix:f-lo,detail,rest:.09+.25*Math.sqrt(idle/255)}
+  })
+  let playing=false,raf=0,last=-1,base,span
+  function layout(){
+   const size=Math.min(78,Math.max(44,Number(ring.dataset.portraitSize)||56))
+   base=3.2*size+16
+   span=Math.min(115,309-base)
+   outline.setAttribute('r',base-8)
+   for(const p of points)p.start='M'+p.at(base)+'L'
+   last=-1
   }
-  let spokes='',lines=''
-  for(let i=0;i<256;i++){
-   const a=tau*i/256
-   const r=235+31*Math.sin(8*a+1.3)+14*Math.sin(3*a-1)
-   spokes+='M'+polar(a,182)+'L'+polar(a+.055,r)
-  }
-  for(let i=0;i<27;i++){
-   const t=i/26
-   for(let j=0;j<384;j++){
-    const a=tau*j/384
-    const amp=15+31*t
-    const phase=8*a+2.65*(1-t)+.45*Math.sin(3*a)+.65
-    const r=191+60*t+amp*Math.cos(phase)+9*Math.sin(5*a+2*t)+5*Math.sin(3*a-1)
-    lines+=(j===0?'M':'L')+polar(a+.105*Math.sin(phase-1)*t,r)
+  function paint(live){
+   const time=live?Math.max(0,Math.min(frames-1,clock()*fps)):-1
+   if(time===last&&live)return
+   last=time
+   if(live){
+    const frame=Math.floor(time),mix=time-frame
+    const a=frame*stride,b=Math.min(frame+1,frames-1)*stride
+    for(let j=0;j<stride;j++){
+     const value=bytes.charCodeAt(a+j)*(1-mix)+bytes.charCodeAt(b+j)*mix
+     levels[j]=Math.pow(value/255,.7)
+    }
    }
-   lines+='Z'
+   let path=''
+   for(const p of points){
+    const level=levels[p.lo]*(1-p.mix)+levels[p.hi]*p.mix
+    const length=live ? .075+.49*level+.15*levels[p.detail]+.285*levels[bands] : p.rest
+    path+=p.start+p.at(base+span*length)
+   }
+   bars.setAttribute('d',path)
   }
-  svg.replaceChildren(path(spokes,1,.76),path(lines,1.12,.96))
+  function tick(){
+   paint(true)
+   raf=window.requestAnimationFrame(tick)
+  }
+  function refresh(){
+   if(raf)window.cancelAnimationFrame(raf)
+   raf=0
+   if(!playing||reduce.matches||ring.hasAttribute('data-no-motion'))paint(false)
+   else if(!face.hidden&&!document.hidden&&window.requestAnimationFrame)tick()
+  }
+  const changes=new MutationObserver(()=>{layout();refresh()})
+  changes.observe(ring,{attributeFilter:['data-portrait-size','data-no-motion']})
+  changes.observe(face,{attributeFilter:['hidden']})
+  reduce.addEventListener('change',refresh)
+  document.addEventListener('visibilitychange',refresh)
+  layout()
+  refresh()
+  return {
+   play(value){playing=value;refresh()},
+   destroy(){
+    if(raf)window.cancelAnimationFrame(raf)
+    changes.disconnect()
+    reduce.removeEventListener('change',refresh)
+    document.removeEventListener('visibilitychange',refresh)
+   }
+  }
  }
 
  function cardHover(card){
@@ -107,7 +151,6 @@
    }else if(!home.hidden)home.click()
   }
   show(false)
-  engrave($('.grooves'))
   window.addEventListener('hashchange',show)
   document.addEventListener('click',outside)
   document.addEventListener('focusin',outside)
@@ -157,11 +200,13 @@
   const cues=all('[data-cue]')
   let restore,lastCue,lastSecond=-1,position=0,finished=false
   let active=false,pending=false,offscreen=false,disposed=false,request=0
+  let recording=null,stream=typeof window.Audio!=='function',queuedSeek=null
+  const spectrum=ring&&portraitSpectrum(ring,()=>recording?.currentTime??position)
 
   function updateControls(playing){
    active=playing
    ring?.classList.toggle('turning',playing)
-   if(!playing)ring?.style.removeProperty('--pulse')
+   spectrum?.play(playing)
    mini?.classList.toggle('started',playing||position>0)
    const action=pending?'Cancel':playing?'Pause':finished?'Replay':'Play'
    for(const button of buttons){
@@ -189,10 +234,6 @@
    const t=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
    elapsed.textContent=stamp.textContent=t
    mini?.classList.toggle('started',active||position>0)
-   if(ring){
-    const energy=readings.get(s)[columns.indexOf('energy_rms_dbfs')]
-    ring.style.setProperty('--pulse',active?String(1+Math.max(0,Math.min(.048,(energy+22)*.003))):'1')
-   }
    for(const control of [progress,time]){
     control.value=String(s)
     control.setAttribute('aria-valuetext',t+' of 3:12')
@@ -216,7 +257,6 @@
    }
   }
   // Start the approved recording in the original click. Only the fallback uses SoundCloud.
-  let recording=null,stream=typeof window.Audio!=='function',queuedSeek=null
   function seekRecording(){
    if(!recording||queuedSeek===null||recording.readyState<1)return
    recording.currentTime=queuedSeek
@@ -532,6 +572,7 @@
    observer?.disconnect()
    window.removeEventListener('pagehide',release)
    release()
+   spectrum?.destroy()
    releaseNavigation()
   }
  }

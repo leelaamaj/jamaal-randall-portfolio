@@ -108,7 +108,9 @@ test('Unique page titles, canonical links, structured data and social previews',
   const json=JSON.parse(html.match(/type="application\/ld\+json">(.+?)<\/script>/)[1])
   assert.equal(json.url,canonical);assert.equal(json.name,name)
   assert.ok(html.includes(contacts.resume))
-  assert.doesNotMatch(html,/75M|infrastructure savings|AI Growth Specialist|LAUSD|Atom Factory|—/)
+  // The binary spectrum contains arbitrary letter sequences unrelated to page copy.
+  const copy=html.replace(/(<script type="application\/json" id="spectrum">[^<]*?"data":")[A-Za-z0-9+/=]+"/,'$1"')
+  assert.doesNotMatch(copy,/75M|infrastructure savings|AI Growth Specialist|LAUSD|Atom Factory|—/)
  }
  assert.equal(names.size,7);assert.equal(assets.size,7)
 })

@@ -8,7 +8,7 @@ This branch presents Jamaal’s portfolio as a digital business card. It starts 
 - **View work** opens a short list of O.R.A., JAZZMAN, Isla and SnackCheck. Each entry opens the full project. **All work** returns to the list.
 - **Portrait** opens a short biography and experience. **Back to card** or Escape brings back the front. Direct links to `/#work`, `/#about`, `/#contact`, `/#experience` and `/#offers` still work.
 - **Save contact** downloads a vCard with public professional details. **Email me** opens the default email app. The form is under About, then Contact. It submits only on the production domain.
-- **Play** starts the JAZZMAN recording on demand. The blue portrait rings move with playback unless reduced motion is requested. Changing card sections keeps the same player. Opening a separate project stops it.
+- **Play** starts the JAZZMAN recording on demand. The 144 blue bars around the portrait respond to the music while the center stays fixed. With reduced motion enabled the ring stays still. Changing card sections keeps the same player. Opening a separate project stops it.
 - **Cover art** opens the record visualizer. Seek through the waveform or select a scene. **Track title** opens eight listening destinations and a link to the full project.
 - **Résumé**, **LinkedIn** and **GitHub** stay available along the bottom.
 
@@ -39,6 +39,8 @@ Without jsdom the optional DOM tests skip. To use an existing installation, set 
 Playback tests simulate native audio and SoundCloud events, including rapid cancellation, stale callbacks, blocked scripts, seeking, replay and navigation while playing. Before release, check real playback and contact delivery on the target host. The tests never send an inquiry.
 
 ## Files and media
+
+The portrait spectrum uses the audio clock and 16 frequency bands plus a transient measurement at 30 frames per second. The player interpolates adjacent frames from `src/portrait-spectrum.json`, so seeking immediately changes the bars. To regenerate the measurements, decode the approved MP3 to a 44.1 kHz stereo 16-bit PCM WAV and run `python3 scripts/spectrum.py /path/to/song.wav` with NumPy installed. The WAV stays outside the repository.
 
 - `src/card.mjs` renders the card. `src/contact.mjs` generates the vCard. `src/projects.ts` is the source for projects, contact details and titles.
 - `src/pages.mjs` renders the project studies, engineering index, build notes and shared music controls. `static/client.js` handles navigation, SVG curves, audio and project demos. `static/style.css` contains the responsive design.

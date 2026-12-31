@@ -102,7 +102,7 @@ const form = `<form id="inquiry" name="portfolio-inquiry" method="POST" action="
  <label class="wide">Message<textarea name="message" rows="3" required maxlength="4000"></textarea></label>
  <div class="wide"><button class="solid" type="submit">Send message ${arrow}</button><p id="status" role="status"></p></div></form>`
 function home(){
- return card({form, song, sleeve, playButton, wave, feedback, platforms})
+ return card({form, song, sleeve, playButton, wave, feedback, platforms, spectrum:read('src/portrait-spectrum.json')})
 }
 const back = `<a href="/#work" class="back">← All work</a>`
 const index = p => '0'+(projects.indexOf(p)+1)
@@ -175,7 +175,7 @@ const number = n=>n.toLocaleString('en-US')
 function making(r){
  const before=1653622, after=statSync('static/media/jamaal-760.webp').size
  return `<section class="case-top making"><span class="small">Jamaal Randall / Build notes</span><h1>How I built<br>this site<span>.</span></h1>
- <p class="lead">The ring around my portrait turns as JAZZMAN plays. The waveform below it comes from the recording.</p></section>
+ <p class="lead">The bars around my portrait follow 16 frequency bands in JAZZMAN. I measured them 30 times a second so the ring can follow each beat.</p></section>
  <section class="feature"><div class="underhood">${disc}</div><div><h2>193 measurements</h2><p>I sampled my recording once a second. A small SVG holds the finished shape, so the browser can draw it before any JavaScript runs. The needle follows the audio clock or the position you choose.</p><p>The record graphic is ${number(statSync('static/media/jazzman-record.svg').size)} bytes. Press play to hear my recording, or explore the record in silence.</p>${link('/jazzman/','Explore JAZZMAN')}</div></section>
  <section class="how"><div><h2>Smaller portrait</h2><p>Same photo, responsive sizes.</p></div><div><p class="lead">${number(before)} → ${number(after)} bytes</p><p>I resized my original 1,024 px PNG and exported WebP at quality 84. The larger 760 px version saves ${(100*(1-after/before)).toFixed(1)}% by file size. A 400 px alternative weighs ${number(statSync('static/media/jamaal-400.webp').size)} bytes.</p></div></section>
  <section class="how"><div><h2>What I measured</h2><p>Static build / ${r.date}</p></div><div>
