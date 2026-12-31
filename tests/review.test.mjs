@@ -42,7 +42,7 @@ test('Standalone review navigates all pages, runs demos and never sends a messag
   w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
   const audioStarts=[]
   w.HTMLMediaElement.prototype.play = async function(){
-    if(this.tagName==='AUDIO')audioStarts.push(this.getAttribute('src'))
+    if(this.tagName==='AUDIO')audioStarts.push(this)
   }
   w.HTMLMediaElement.prototype.load = () => {}
   w.HTMLMediaElement.prototype.pause = () => {}
@@ -84,10 +84,16 @@ test('Standalone review navigates all pages, runs demos and never sends a messag
     assert.equal(w.location.hash, '#' + destination)
     check(destination.split('/')[0])
   }
-  async function blockedSdk(scope) {
+  async function recordingAndFallback(scope) {
     click(scope + ' [data-play]')
     assert.equal(d.querySelector('iframe'), null)
     assert.equal($(scope + ' [data-play]').getAttribute('aria-busy'), 'true')
+    const track=audioStarts.at(-1)
+    assert.ok(track.getAttribute('src')===w.portfolioMedia['/media/jazzman.mp3'])
+    assert.equal(d.querySelector('script[data-soundcloud]'),null)
+    track.dispatchEvent(new w.Event('error'))
+    assert.equal(d.querySelector('script[data-soundcloud]'),null)
+    click(scope + ' [data-stream-retry]')
     $('script[data-soundcloud]').dispatchEvent(new w.Event('error'))
     await Promise.resolve()
     const frame = $(scope + ' iframe')
@@ -105,14 +111,16 @@ test('Standalone review navigates all pages, runs demos and never sends a messag
   assert.equal(audioStarts.length,0)
   assert.equal(d.querySelector('audio,iframe,script[data-soundcloud]'),null)
   assert.equal(d.querySelectorAll('.platforms a').length,8)
-  assert.equal(Object.keys(w.portfolioMedia).some(path=>path.endsWith('.mp3')),false)
+  const song=w.portfolioMedia['/media/jazzman.mp3']
+  assert.ok(song.startsWith('data:audio/mpeg;base64,'))
+  assert.ok(Buffer.from(song.split(',')[1],'base64').equals(readFileSync(new URL('../static/media/jazzman.mp3',import.meta.url))))
   const csp=$('meta[http-equiv="Content-Security-Policy"]').content
   assert.ok(csp.includes('frame-src https://w.soundcloud.com;'))
   assert.ok(csp.includes('https://w.soundcloud.com/player/api.js'))
   await visit('home/work')
   await visit('home/about')
   await visit('home/main')
-  const first = await blockedSdk('.player')
+  const first = await recordingAndFallback('.player')
   await visit('ora')
   for (const id of ['ask', 'inspect', 'approve']) click('#' + id)
   assert.match($('#turn').textContent, /compare two arrangements/i)
@@ -131,7 +139,7 @@ test('Standalone review navigates all pages, runs demos and never sends a messag
   click('[data-cue="13"]')
   assert.equal(d.querySelector('iframe'),null)
   assert.equal(first.isConnected,false)
-  const second = await blockedSdk('#song')
+  const second = await recordingAndFallback('#song')
   assert.equal(second.src,first.src)
   assert.equal($('#stamp').textContent, '0:13')
   assert.ok($('#cue-art img').src.startsWith('data:image/'))
@@ -144,7 +152,7 @@ test('Standalone review navigates all pages, runs demos and never sends a messag
   assert.ok($('#projects'))
   await visit('build')
   await visit('home')
-  assert.equal(audioStarts.length,0)
+  assert.equal(audioStarts.length,2)
   assert.equal(d.querySelector('iframe,audio'),null)
   click('[data-record]')
   assert.ok($('#song').open)

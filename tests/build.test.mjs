@@ -43,12 +43,34 @@ test('Four prior download paths resolve to the same PDF',async()=>{
   assert.equal(headers.Location,contacts.resume)
  }
 })
-test('No downloadable recording, player requests or embedded audio before consent',async()=>{
- for (const filename of ['jazzman.mp3','JAZZMAN.wav','jazzman.m4a']){
-  assert.equal((await request('/media/'+filename)).status,404)
+test('Only the approved JAZZMAN MP3 ships and seeking serves the exact requested bytes',async()=>{
+ const path='/media/jazzman.mp3'
+ const original=readFileSync('static'+path)
+ assert.deepEqual(readdirSync('dist',{recursive:true}).filter(f=>/[.](mp3|wav|flac|ogg|opus|aac|wave|aiff?|m4a)$/i.test(f)),['media/jazzman.mp3'])
+ const head=await request(path,'HEAD')
+ assert.equal(head.status,200)
+ assert.equal(head.headers['Content-Type'],'audio/mpeg')
+ assert.equal(head.headers['Accept-Ranges'],'bytes')
+ assert.equal(head.headers['Content-Length'],original.length)
+ assert.equal(head.body.length,0)
+ const full=await request(path)
+ assert.equal(full.status,200)
+ assert.ok(full.body.equals(original))
+ const n=original.length
+ for(const [range,start,end] of [['0-1',0,1],['1048576-1052671',1048576,1052671],['-2048',n-2048,n-1]]){
+  const result=await request(path,'GET',{range:'bytes='+range})
+  assert.equal(result.status,206)
+  assert.equal(result.headers['Content-Type'],'audio/mpeg')
+  assert.equal(result.headers['Content-Range'],'bytes '+start+'-'+end+'/'+n)
+  assert.equal(result.headers['Content-Length'],end-start+1)
+  assert.deepEqual(result.body,original.subarray(start,end+1))
  }
- assert.deepEqual(readdirSync('dist',{recursive:true}).filter(f=>/[.](mp3|wav|flac|ogg|opus|aac|wave|aiff?|m4a)$/i.test(f)),[])
- for(const html of [...paths.map(content),readFileSync('.review/Portfolio_2027.html','utf8')]){
+ const past=await request(path,'GET',{range:'bytes='+n+'-'})
+ assert.equal(past.status,416)
+ assert.equal(past.headers['Content-Range'],'bytes */'+n)
+})
+test('Hosted pages keep audio and streaming widgets off the initial load',()=>{
+ for(const html of paths.map(content)){
   assert.doesNotMatch(html,/<audio[ >]|data:audio|[.](?:mp3|wav|m4a)\b|<iframe[ >]/i)
  }
  for(const path of ['/','/jazzman/']){

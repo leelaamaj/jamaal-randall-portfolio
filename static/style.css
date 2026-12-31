@@ -341,6 +341,7 @@ html:not(.js) .player-row{display:none}
 #progress::-moz-range-track{background:transparent}
 #progress::-moz-range-thumb{width:2px;height:44px;background:transparent;border:0}
 .player-error{font-size:14px;line-height:1.4;color:var(--blue);margin:9px 0}
+[data-stream-retry]{display:block;text-decoration:underline;text-underline-offset:.18em;min-height:40px}
 .quick-pause{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));right:18px;z-index:4;background:var(--ink);color:white;padding:13px 18px;min-height:48px;box-shadow:0 5px 18px #17070928;display:flex;align-items:center;gap:10px;font-size:15px}
 .quick-pause:hover{background:var(--blue)}
 .quick-pause:before{height:13px;width:10px;border-inline-width:3px}

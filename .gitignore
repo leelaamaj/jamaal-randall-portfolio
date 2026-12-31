@@ -9,8 +9,9 @@ dist/
 .review/
 reports/
 
-# Never commit the original recording or listening copies.
+# Only the approved web version of JAZZMAN belongs in the public build.
 *.mp3
+!/static/media/jazzman.mp3
 *.wav
 *.m4a
 *.flac

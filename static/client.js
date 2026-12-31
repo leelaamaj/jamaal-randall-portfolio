@@ -215,6 +215,69 @@
     $('#cue-art').replaceChildren(image)
    }
   }
+  // Start the approved recording in the original click. Only the fallback uses SoundCloud.
+  let recording=null,stream=typeof window.Audio!=='function',queuedSeek=null
+  function seekRecording(){
+   if(!recording||queuedSeek===null||recording.readyState<1)return
+   recording.currentTime=queuedSeek
+   queuedSeek=null
+  }
+  function recordingError(){
+   release()
+   showHelp('The recording couldn’t play. Listen on')
+   for(const error of errors){
+    const retry=document.createElement('button')
+    retry.type='button'
+    retry.dataset.streamRetry=''
+    retry.textContent='Try SoundCloud here'
+    retry.onclick=()=>{stream=true;toggle()}
+    error.append(' ',retry)
+   }
+  }
+  function createRecording(){
+   const track=recording=new Audio()
+   const current=()=>!disposed&&recording===track
+   track.preload='none'
+   track.setAttribute('playsinline','')
+   queuedSeek=position||null
+   track.onloadedmetadata=()=>{if(current())seekRecording()}
+   track.ontimeupdate=()=>{
+    if(current()&&!finished&&queuedSeek===null&&Number.isFinite(track.currentTime))
+     draw(track.currentTime)
+   }
+   track.onplaying=()=>{
+    if(!current()||track.paused)return
+    endWait()
+    updateControls(true)
+   }
+   track.onpause=()=>{
+    if(current()&&!pending&&track.paused)updateControls(false)
+   }
+   track.onended=()=>{
+    if(!current()||!track.ended)return
+    endWait()
+    finished=true
+    draw(duration_seconds,true)
+    updateControls(false)
+   }
+   track.onerror=()=>{if(current())recordingError()}
+   track.src=asset('/media/jazzman.mp3')
+   return track
+  }
+  async function startRecording(){
+   const attempt=++request
+   pending=true
+   updateControls(false)
+   deadline=setTimeout(()=>{
+    if(attempt===request&&pending&&!disposed)recordingError()
+   },12000)
+   try{
+    const track=recording||createRecording()
+    await track.play()
+   }catch{
+    if(!disposed&&attempt===request)recordingError()
+   }
+  }
   // Attach the SDK before the frame can send READY. The frame can also work on its own.
   let frame,widget,ready=false,deadline,loaderTimer,helpTimer,unbind=()=>{},cancelLoad=()=>{}
   const alternatives=['soundcloud.com','open.spotify.com','music.apple.com']
@@ -231,6 +294,14 @@
   function release(){
    request++
    endWait()
+   if(recording){
+    const track=recording
+    recording=null
+    queuedSeek=null
+    track.pause()
+    track.removeAttribute('src')
+    track.load()
+   }
    unbind()
    unbind=()=>{}
    frame?.remove()
@@ -240,6 +311,12 @@
    updateControls(false)
   }
   function pause(){
+   if(recording&&!pending){
+    request++
+    recording.pause()
+    updateControls(false)
+    return
+   }
    if(pending||!ready){release();return}
    try{widget.pause()}catch{release()}
    updateControls(false)
@@ -247,7 +324,10 @@
   function seek(s){
    finished=false
    draw(s,true)
-   if(ready){
+   if(recording){
+    queuedSeek=position
+    seekRecording()
+   }else if(ready){
     try{widget.seekTo(Math.round(position*1000))}catch{nativeFallback()}
    }
    updateControls(active)
@@ -398,9 +478,11 @@
    if(!script.isConnected)document.head.append(script)
   }
   function toggle(){
+   if(disposed)return
    if(pending||active){pause();return}
-   if(finished)seek(0)
+   if(finished||position>=duration_seconds)seek(0)
    notice()
+   if(!stream){startRecording();return}
    if(ready){
     beginWait()
     requestPlay()

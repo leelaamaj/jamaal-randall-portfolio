@@ -7,11 +7,12 @@ import {route} from './src/pages.mjs'
 
 const read=f=>readFileSync('dist'+f,'utf8')
 const url=f=>{
- const type={'.pdf':'application/pdf','.vcf':'text/vcard','.webp':'image/webp','.svg':'image/svg+xml','.ttf':'font/ttf','.mp4':'video/mp4'}[extname(f)]
+ const type={'.pdf':'application/pdf','.vcf':'text/vcard','.webp':'image/webp','.svg':'image/svg+xml','.ttf':'font/ttf','.mp4':'video/mp4','.mp3':'audio/mpeg'}[extname(f)]
  if(!type)throw Error(f)
  return 'data:'+type+';base64,'+readFileSync('dist'+f).toString('base64')
 }
 const data=Object.fromEntries(readdirSync('dist/media').filter(f=>/^(0[135]-|angle-|reel-|tug-|ORA_)/.test(f)).map(f=>['/media/'+f,url('/media/'+f)]))
+data['/media/jazzman.mp3']=url('/media/jazzman.mp3')
 const routes=Object.keys(titles)
 function body(id){
  const file=read(route(id)+'index.html')

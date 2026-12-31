@@ -30,6 +30,8 @@ export function player(t, route = '/', withApi = true) {
     return el
   }
   w.fetch = w.XMLHttpRequest.prototype.send = () => errors.push('Unexpected network request')
+  // Exercise the fallback when native recording playback is unavailable.
+  w.Audio = undefined
   w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
   w.HTMLDialogElement.prototype.showModal = function () { this.open = true }
   w.HTMLDialogElement.prototype.close = function () {
