@@ -76,8 +76,8 @@ async function page(t, route = '/', { origin = 'https://example.test', status = 
   return { w, $, input, click, posts }
 }
 
-check('Phone menu toggles the extra links', async t => {
-  const { $, click } = await page(t)
+check('Phone menu toggles extra links on a full project page', async t => {
+  const { $, click } = await page(t, '/ora/')
   assert.equal($('#nav-extra').hidden, true)
   click('#menu')
   assert.equal($('#nav-extra').hidden, false)

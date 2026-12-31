@@ -101,6 +101,71 @@ function checkFallback({ all, $, labels }) {
 
 // The stress suite imports the same harness, without registering these tests twice.
 if (import.meta.main) {
+  async function navigate(w, action, hash) {
+    const changed = new Promise(resolve => w.addEventListener('hashchange', resolve, { once: true }))
+    action()
+    await changed
+    assert.equal(w.location.hash, hash)
+  }
+  function expectFace({ $, all }, id) {
+    assert.deepEqual(all('.faces [data-face]:not([hidden])').map(el => el.id), [id])
+    assert.equal($('.go-home').hidden, id === 'identity')
+    assert.equal($('.player').closest('[hidden]'), null)
+  }
+  check('Work, About and Back to card keep one face visible and the same song playing', async t => {
+    const controls = player(t)
+    const { w, $, toggle, instances, plays, labels } = controls
+    expectFace(controls, 'identity')
+    toggle()
+    const widget = instances[0]
+    widget.emit('READY')
+    widget.emit('PLAY')
+    widget.emit('PLAY_PROGRESS', 42000)
+    for (const [link, hash, face] of [
+      ['.view-work', '#work', 'work'],
+      ['#work a[href="#about"]', '#about', 'about'],
+      ['.go-home', '#main', 'identity']
+    ]) {
+      await navigate(w, () => $(link).click(), hash)
+      expectFace(controls, face)
+      assert.equal($('.player iframe'), widget.frame)
+      assert.equal(widget.paused, false)
+      assert.equal(plays.length, 1)
+      assert.equal($('#progress').valueAsNumber, 42)
+      labels('Pause')
+    }
+    widget.emit('PLAY_PROGRESS', 43000)
+    assert.equal($('#elapsed').textContent, '0:43')
+  })
+  check('Escape closes listening options before returning from Work to the card', async t => {
+    const controls = player(t)
+    const { w, $, all } = controls
+    const escape = () => w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape' }))
+    await navigate(w, () => $('.view-work').click(), '#work')
+    const summary = $('.services > summary')
+    summary.click()
+    assert.equal($('.services').open, true)
+    assert.equal(all('.services .platforms a').length, 8)
+    $('.services .platforms a').focus()
+    escape()
+    assert.equal($('.services').open, false)
+    assert.equal(w.document.activeElement, summary)
+    expectFace(controls, 'work')
+    await navigate(w, escape, '#main')
+    expectFace(controls, 'identity')
+    assert.equal(w.document.activeElement, $('.view-work'))
+    assert.equal(all('iframe, audio, script[data-soundcloud]').length, 0)
+  })
+  check('Legacy experience and offers bookmarks reveal the corresponding card face', async t => {
+    const controls = player(t)
+    const { w, $ } = controls
+    for (const [hash, face] of [['#experience', 'about'], ['#offers', 'contact']]) {
+      await navigate(w, () => { w.location.hash = hash }, hash)
+      expectFace(controls, face)
+      assert.equal($(hash).closest('[hidden]'), null)
+      assert.equal(w.document.activeElement, $('#' + face))
+    }
+  })
   for (const route of ['/', '/jazzman/']) {
     check('Streaming is opt-in and both controls share a timeline on ' + route, async t => {
       const { $, all, labels, instances, plays, seeks, seek, toggle } = player(t, route)

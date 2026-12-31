@@ -1,3 +1,4 @@
+import {card} from './card.mjs'
 import {readFileSync,statSync} from 'node:fs'
 import {projects, contacts as c, titles} from './projects.ts'
 const read = f => JSON.parse(readFileSync(f,'utf8'))
@@ -9,7 +10,6 @@ const mark = '<span class="mono" aria-hidden="true">JR</span>'
 const vinyl = '<span class="vinyl" aria-hidden="true"></span>'
 const resume = `<a class="resume" href="${c.resume}" target="_blank" rel="noopener">Résumé ${arrow}</a>`
 const link = (url,text,cls="line")=>`<a class="${cls}" href="${url}">${text} ${arrow}</a>`
-const social = `${link(c.linkedin,'LinkedIn')} ${link(c.github,'GitHub')}`
 export const route = id=>id==='home'?'/':'/'+id+'/'
 export function header(id){
  return `<a href="#main" class="skip">Skip to content</a><header class="head wrap">
@@ -48,7 +48,8 @@ const groups = Array.from({length:Math.ceil(powers.length/3)},(_,i)=>{
 })
 const peak = Math.max(...groups)
 const wave = groups.map((power,i)=>{
- const height=Math.max(3,Math.round(34*power/peak))
+ // Expand the contrast between similarly loud parts of the mix.
+ const height=Math.max(2,Math.round(32*(power/peak)**3.3))
  return 'M'+(i*4+2)+' '+(18-height/2)+'v'+height
 }).join('')
 const playButton = `<button type="button" data-play aria-label="Play JAZZMAN by Lee Wolfé">
@@ -92,35 +93,16 @@ const song = `<dialog id="song" aria-labelledby="song-title">
  <p id="song-notes">Press play or explore in silence. The outer ring traces level, the inner ring follows brightness and the small marks track sound onsets. I paired the recording with three scenes from my AI-assisted video treatment.</p></div>
  </div>
  </dialog><script id="measurements" type="application/json">${JSON.stringify(data)}</script>`
-function home(){
- return `<section class="hero">
- <div class="intro"><h1>Jamaal<br>Randall<span>.</span></h1>
- <p class="role">AI Creative Technologist</p>
- <p class="bio">I make music as Lee Wolfé. I build tools for the work around a song, from testing a chorus to imagining the world of a music video.</p>
- <div class="actions">${link('/jazzman/','Explore JAZZMAN','solid')}<a class="line" href="/ora/">Try O.R.A.</a></div></div>
- <div class="album"><div class="jacket"><button class="record" data-record aria-label="Pull out the record and see the song">${disc}</button><a href="/jazzman/" aria-label="Explore JAZZMAN">${sleeve}</a></div>
- ${player}</div></section>
- <section class="work" id="work"><div><h2>Selected<br> work</h2><a class="small work-link" href="/jazzman/">01 / JAZZMAN ${arrow}</a></div>
- ${projects.slice(1).map((p,i)=>`<a class="project" href="/${p.id}/"><div>${img(p.image+'.webp','',860,573)}</div><div class="project-name"><h3>${p.name}</h3>${arrow}</div><p>${p.label}</p></a>`).join('')}</section>
- <section class="about" id="about"><div class="portrait">${img('jamaal-760.webp','Jamaal Randall smiling',760,760,'loading="lazy" srcset="/media/jamaal-400.webp 400w, /media/jamaal-760.webp 760w" sizes="(max-width: 680px) 90vw, 34vw"')}</div>
- <div><div class="small">Los Angeles, CA</div><h2>About me</h2>
- <p class="lead">I’m a full-stack developer and recording artist. I’ve been on both sides of a release, making the record and figuring out how to get it heard.</p>
- <p>At Venice Music, I used streaming data to help plan artist campaigns. These days I build AI workflows at Heirs of Afrika and prototype the creative tools I wish I had in the studio.</p>
- <div id="experience" class="roles"><p><b>Heirs of Afrika</b><span>AI &amp; Growth Strategy Consultant · Present</span></p><p><b>Venice Music</b><span>Senior Marketing Strategist · Through 2025</span></p>
- <p><b>4Geeks Academy</b><span>AI Engineering · Expected 2027</span></p><p><b>Cal Poly Pomona</b><span>B.A. Music Industry Studies · 2017</span></p></div>
- ${link('/engineering/','Explore engineering')}</div></section>
- <div id="offers"></div><section id="contact" class="contact"><div><h2>Let’s talk<span>.</span></h2>
- <p class="lead">Have a role in mind or a project worth trying together?</p>
- <a class="line address" href="mailto:${c.email}">${c.email}</a>
- <div class="social">${social}</div></div>
- <form id="inquiry" name="portfolio-inquiry" method="POST" action="/" data-netlify="true" data-netlify-honeypot="bot-field">
+const form = `<form id="inquiry" name="portfolio-inquiry" method="POST" action="/" data-netlify="true" data-netlify-honeypot="bot-field">
  <input type="hidden" name="form-name" value="portfolio-inquiry"><input type="hidden" name="page" value="jamaalrandall.com">
  <label hidden>Leave empty<input name="bot-field" tabindex="-1" autocomplete="off"></label>
  <label>Name<input name="name" required maxlength="100" autocomplete="name" pattern=".*[^ ].*" title="Enter your name"></label>
  <label>Email<input name="email" required type="email" maxlength="254" autocomplete="email"></label>
  <label class="wide">What’s on your mind?<select name="interest" required><option value="">Choose a topic</option><option>Creative technology role</option><option>Music or campaign collaboration</option><option>Engineering project</option><option>Something else</option></select></label>
  <label class="wide">Message<textarea name="message" rows="3" required maxlength="4000"></textarea></label>
- <div class="wide"><button class="solid" type="submit">Send message ${arrow}</button><p id="status" role="status"></p></div></form></section>${song}`
+ <div class="wide"><button class="solid" type="submit">Send message ${arrow}</button><p id="status" role="status"></p></div></form>`
+function home(){
+ return card({form, song, sleeve, playButton, wave, feedback, platforms})
 }
 const back = `<a href="/#work" class="back">← All work</a>`
 const index = p => '0'+(projects.indexOf(p)+1)
@@ -193,12 +175,12 @@ const number = n=>n.toLocaleString('en-US')
 function making(r){
  const before=1653622, after=statSync('static/media/jamaal-760.webp').size
  return `<section class="case-top making"><span class="small">Jamaal Randall / Build notes</span><h1>How I built<br>this site<span>.</span></h1>
- <p class="lead">I wanted the first thing you touch on my portfolio to be a piece of my music. Here’s what it costs to put that record on the page.</p></section>
+ <p class="lead">The ring around my portrait turns as JAZZMAN plays. The waveform below it comes from the recording.</p></section>
  <section class="feature"><div class="underhood">${disc}</div><div><h2>193 measurements</h2><p>I sampled my recording once a second. A small SVG holds the finished shape, so the browser can draw it before any JavaScript runs. The needle follows the audio clock or the position you choose.</p><p>The record graphic is ${number(statSync('static/media/jazzman-record.svg').size)} bytes. SoundCloud loads only when you press play. You can explore the record in silence.</p>${link('/jazzman/','Explore JAZZMAN')}</div></section>
  <section class="how"><div><h2>Smaller portrait</h2><p>Same photo, responsive sizes.</p></div><div><p class="lead">${number(before)} → ${number(after)} bytes</p><p>I resized my original 1,024 px PNG and exported WebP at quality 84. The larger 760 px version saves ${(100*(1-after/before)).toFixed(1)}% by file size. A 400 px alternative weighs ${number(statSync('static/media/jamaal-400.webp').size)} bytes.</p></div></section>
  <section class="how"><div><h2>What I measured</h2><p>Static build / ${r.date}</p></div><div>
  <table><caption>Estimated local bytes per page</caption><thead><tr><th scope="col">Page</th><th scope="col">Previous</th><th scope="col">Rebuild</th></tr></thead><tbody>${Object.entries(r.current).map(([path,v])=>`<tr><th scope="row">${path==='/'?'Home':'Engineering'}</th><td>${number(r.previous.pages[path].gzipBytes)}</td><td>${number(v.gzipBytes)}</td></tr>`).join('')}</tbody></table>
- <p>I counted HTML, CSS and JavaScript compressed with gzip level 9, plus the local images and font. This includes the larger portrait and images below the fold. The old homepage also requested three remote images excluded here.</p>
+ <p>I counted HTML, CSS and JavaScript compressed with gzip level 9, plus the local images and font. This includes the larger portrait and all four project thumbnails. The old homepage also requested three remote images excluded here.</p>
  <p>The engineering page grew because it now carries the same typeface, navigation and interaction code. The shared script weighs ${number(r.current['/'].jsGzip)} bytes gzipped.</p>
  <p>These file totals describe the build. Real load times depend on the network and device.</p><p class="hint">Run <code>npm run build</code> and inspect <code>dist/measurements.json</code>. Compare the original revision ${r.previous.commit.slice(0,8)} with build ${r.revision}.</p></div></section>`
 }
@@ -218,9 +200,9 @@ export function page(id,report){
 <title>${titles[id]}</title><meta name="description" content="${desc[id]}"><link rel="canonical" href="${url}">
 <meta property="og:title" content="${titles[id]}"><meta property="og:description" content="${desc[id]}"><meta property="og:type" content="website"><meta property="og:url" content="${url}">
 <meta property="og:image" content="${schema.image}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#faf6ee"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#f8f6f1"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/Display.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/style.css">
 <script type="application/ld+json">${JSON.stringify(schema)}</script>
 <script src="/client.js" defer></script>
-</head><body data-page="${id}">${header(id)}<main class="wrap" id="main" tabindex="-1">${content}</main>${footer}</body></html>`
+</head><body data-page="${id}">${id==='home'?'':header(id)}<main class="${id==='home'?'desk':'wrap'}" id="main" tabindex="-1">${content}</main>${id==='home'?'':footer}</body></html>`
 }

@@ -130,7 +130,7 @@ test('Sample times, values and fixture counts stay grounded',()=>{
   assert.equal([ex.sugar>22.5,ex.salt>1.5,ex.fat>17.5].filter(Boolean).length,ex.flags)
  }
 })
-test('Static file budgets include full portrait and all three below-fold thumbnails',()=>{
+test('Static file budgets include full portrait and all unique project thumbnails',()=>{
  const {current}=JSON.parse(read('/measurements.json'))
  const home=current['/']
  assert.ok(home.rawBytes<800*1024)

@@ -7,7 +7,80 @@
  const asset = name=>window.portfolioMedia?.[name] || name
  const pressed = (el,condition)=>el.setAttribute('aria-pressed',String(condition))
  let detach = ()=>{}
+ // A static engraving, with two separately rotating layers. Generate it once
+ // rather than shipping thousands of coordinates or redrawing every frame.
+ function engrave(svg){
+  const tau=2*Math.PI
+  const polar=(a,r)=>[Math.cos(a)*r, Math.sin(a)*r].map(n=>+n.toFixed(1)).join(' ')
+  const path=(d,width,opacity)=>{
+   const line=document.createElementNS(svg.namespaceURI,'path')
+   line.setAttribute('d',d)
+   line.setAttribute('stroke-width',width)
+   line.setAttribute('opacity',opacity)
+   return line
+  }
+  let spokes='',lines=''
+  for(let i=0;i<256;i++){
+   const a=tau*i/256
+   const r=235+31*Math.sin(8*a+1.3)+14*Math.sin(3*a-1)
+   spokes+='M'+polar(a,182)+'L'+polar(a+.055,r)
+  }
+  for(let i=0;i<27;i++){
+   const t=i/26
+   for(let j=0;j<384;j++){
+    const a=tau*j/384
+    const amp=15+31*t
+    const phase=8*a+2.65*(1-t)+.45*Math.sin(3*a)+.65
+    const r=191+60*t+amp*Math.cos(phase)+9*Math.sin(5*a+2*t)+5*Math.sin(3*a-1)
+    lines+=(j===0?'M':'L')+polar(a+.105*Math.sin(phase-1)*t,r)
+   }
+   lines+='Z'
+  }
+  svg.replaceChildren(path(spokes,1,.76),path(lines,1.12,.96))
+ }
+
+ function cardNavigation(){
+  const card=$('.paper'),faces=all('.faces > section[data-face]'),options=$('.services')
+  const front=$('#identity'),home=$('.go-home')
+  const aliases={experience:'about',offers:'contact'}
+  const summary=options.querySelector('summary')
+  const show=(focus=true)=>{
+   const key=location.hash.replace(/^#(home\/)?/,'')
+   const face=faces.find(el=>el.id===(aliases[key]||key))||front
+   const trigger=card.dataset.current
+   card.dataset.current=face.id
+   faces.forEach(el=>el.hidden=el!==face)
+   home.hidden=face===front
+   options.open=false
+   if(focus||face!==front){
+    const target=face===front?$(trigger==='about'?'.portrait-ring':'.view-work'):face
+    target.focus({preventScroll:true})
+    if(window.scrollY>0)window.scrollTo(0,0)
+   }
+  }
+  const outside=e=>{if(!options.contains(e.target))options.open=false}
+  const escape=e=>{
+   if(e.key!=='Escape'||$('#song')?.open)return
+   if(options.open){
+    options.open=false
+    summary.focus()
+   }else if(!home.hidden)home.click()
+  }
+  show(false)
+  engrave($('.grooves'))
+  window.addEventListener('hashchange',show)
+  document.addEventListener('click',outside)
+  document.addEventListener('focusin',outside)
+  document.addEventListener('keydown',escape)
+  detach=()=>{
+   window.removeEventListener('hashchange',show)
+   document.removeEventListener('click',outside)
+   document.removeEventListener('focusin',outside)
+   document.removeEventListener('keydown',escape)
+  }
+ }
  function navigation(){
+  if($('.paper')){cardNavigation();return}
   const menu=$('#menu'),extra=$('#nav-extra'),phone=matchMedia('(max-width: 760px)')
   const open = show=>{
    extra.hidden=phone.matches && !show
@@ -34,6 +107,7 @@
   }
  }
  function song(){
+  const ring=$('.portrait-ring'),mini=$('.mini')
   const modal=$('#song'), time=$('#time'), hand=$('#needle')
   const progress=$('#progress'),wave=$('.wave'),elapsed=$('#elapsed'),stamp=$('#stamp')
   const buttons=all('[data-play]'),errors=all('[data-player-error]'),quick=$('.quick-pause')
@@ -45,6 +119,9 @@
 
   function updateControls(playing){
    active=playing
+   ring?.classList.toggle('turning',playing)
+   if(!playing)ring?.style.removeProperty('--pulse')
+   mini?.classList.toggle('started',playing||position>0)
    const action=pending?'Cancel':playing?'Pause':finished?'Replay':'Play'
    for(const button of buttons){
     button.querySelector('[data-action]').textContent=action
@@ -70,6 +147,11 @@
    lastSecond=s
    const t=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
    elapsed.textContent=stamp.textContent=t
+   mini?.classList.toggle('started',active||position>0)
+   if(ring){
+    const energy=readings.get(s)[columns.indexOf('energy_rms_dbfs')]
+    ring.style.setProperty('--pulse',active?String(1+Math.max(0,Math.min(.048,(energy+22)*.003))):'1')
+   }
    for(const control of [progress,time]){
     control.value=String(s)
     control.setAttribute('aria-valuetext',t+' of 3:12')
@@ -146,7 +228,7 @@
     url:'https://api.soundcloud.com/tracks/2087883936',
     auto_play:'false',download:'false',buying:'false',sharing:'false',
     show_comments:'false',show_playcount:'false',show_artwork:'false',
-    visual:'false',color:'#860e19'
+    visual:'false',color:'#1925fa'
    })
    const el=document.createElement('iframe')
    el.title='JAZZMAN by Lee Wolfé on SoundCloud'

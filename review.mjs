@@ -7,7 +7,7 @@ import {route} from './src/pages.mjs'
 
 const read=f=>readFileSync('dist'+f,'utf8')
 const url=f=>{
- const type={'.pdf':'application/pdf','.webp':'image/webp','.svg':'image/svg+xml','.ttf':'font/ttf','.mp4':'video/mp4'}[extname(f)]
+ const type={'.pdf':'application/pdf','.vcf':'text/vcard','.webp':'image/webp','.svg':'image/svg+xml','.ttf':'font/ttf','.mp4':'video/mp4'}[extname(f)]
  if(!type)throw Error(f)
  return 'data:'+type+';base64,'+readFileSync('dist'+f).toString('base64')
 }
@@ -20,6 +20,7 @@ function body(id){
   .replace(/ src="(\/media\/[^"]+)"/g,(_,f)=>' src="'+url(f)+'"')
   .replace(/href="([^"]+)"/g,(m,dest)=>{
    if(dest===contacts.resume)return 'download="'+contacts.resume.slice(1)+'" href="'+url(contacts.resume)+'"'
+   if(dest==='/Jamaal-Randall.vcf')return 'href="'+url(dest)+'"'
    if(!dest.startsWith('/') && !dest.startsWith('#')) return m
    const [path,section]=dest.split('#')
    const target=path?routes.find(key=>route(key)===path):id
@@ -28,7 +29,7 @@ function body(id){
   })
   .replace('action="/"','action="#home/contact"')
 }
-const css=read('/style.css').replace('/fonts/Display.ttf',url('/fonts/Display.ttf')).replace('/media/ora-poster.webp',url('/media/ora-poster.webp'))
+const css=read('/style.css').replaceAll('/grain.svg',url('/grain.svg')).replace('/fonts/Display.ttf',url('/fonts/Display.ttf')).replace('/media/ora-poster.webp',url('/media/ora-poster.webp'))
 const script=read('/client.js')
 const review=`<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -69,7 +70,10 @@ ${routes.filter(k=>k!=='home').map(id=>'<template id="page-'+id+'">'+body(id)+'<
      window.setupPortfolio()
     }
     const el=anchor && document.getElementById(anchor)
-    if(el){
+    if(el && key==='home'){
+     // The card already owns focus and its internal section changes. Keep the header visible.
+     window.scrollTo(0,0)
+    }else if(el){
      el.scrollIntoView()
      el.setAttribute('tabindex','-1')
      el.focus({preventScroll:true})

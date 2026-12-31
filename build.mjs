@@ -3,12 +3,14 @@ import {gzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import {page,route} from './src/pages.mjs'
 import {titles,contacts} from './src/projects.ts'
+import {vcard} from './src/contact.mjs'
 const root='https://jamaalrandall.com'
 const out=(name,text)=>write('dist/'+name,text)
 const gz=buf=>gzipSync(buf,{level:9}).length
 rmSync('dist',{recursive:true,force:true})
 // Never publish a listening copy or master, even if dropped into static locally.
 cpSync('static','dist',{recursive:true,filter:file=>!/[.](mp3|wav|wave|aac|aiff?|flac|m4a|ogg|opus)$/i.test(file)})
+out('Jamaal-Randall.vcf',vcard)
 const paths=Object.keys(titles)
 for(const id of paths.filter(k=>k!=='build')){
  mkdirSync('dist'+route(id),{recursive:true})
@@ -19,7 +21,7 @@ const hash=createHash('sha256')
 function measure(path){
  const html=read('dist'+path+'index.html','utf8')
  const images=[...new Set([...html.matchAll(/<img src="([^"]+)"/g)].map(m=>m[1]))]
- const assets=['/fonts/Display.ttf',...images]
+ const assets=['/fonts/Display.ttf','/grain.svg',...images]
  const text=[path+'index.html','/style.css','/client.js']
  const files=[...text,...assets]
  const details=files.map(f=>{

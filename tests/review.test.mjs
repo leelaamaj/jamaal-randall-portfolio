@@ -67,6 +67,12 @@ test('Standalone review navigates all pages, runs demos and never sends a messag
     assert.equal(d.body.dataset.page, page)
     assert.equal(d.title, titles[page])
     assert.equal(d.querySelectorAll('main').length, 1)
+    if (page === 'home') {
+      const expected = w.location.hash.split('/')[1] || 'identity'
+      const section = $('#' + (expected === 'main' ? 'identity' : expected))
+      assert.equal(section.closest('[hidden]'), null, 'Card must remain visible after a project')
+      assert.equal($('.mini').closest('[hidden]'), null, 'Player must still be reachable')
+    }
     for (const el of d.querySelectorAll('img, video[src], a[download]')) {
       assert.ok((el.src || el.href).startsWith('data:'), 'Assets must be embedded on ' + page)
     }
@@ -103,6 +109,9 @@ test('Standalone review navigates all pages, runs demos and never sends a messag
   const csp=$('meta[http-equiv="Content-Security-Policy"]').content
   assert.ok(csp.includes('frame-src https://w.soundcloud.com;'))
   assert.ok(csp.includes('https://w.soundcloud.com/player/api.js'))
+  await visit('home/work')
+  await visit('home/about')
+  await visit('home/main')
   const first = await blockedSdk('.player')
   await visit('ora')
   for (const id of ['ask', 'inspect', 'approve']) click('#' + id)
