@@ -40,7 +40,9 @@ Playback tests simulate native audio and SoundCloud events, including rapid canc
 
 ## Files and media
 
-The portrait spectrum uses the audio clock and 16 frequency bands plus a transient measurement at 30 frames per second. The player interpolates adjacent frames from `src/portrait-spectrum.json`, so seeking immediately changes the bars. To regenerate the measurements, decode the approved MP3 to a 44.1 kHz stereo 16-bit PCM WAV and run `python3 scripts/spectrum.py /path/to/song.wav` with NumPy installed. The WAV stays outside the repository.
+The portrait spectrum follows the audio clock. Each frame in `src/portrait-spectrum.json` stores 16 frequency bands, a broadband transient and a separate bass impact value at 30 frames per second. The player interpolates these samples and reads the last four frames for the falling peak markers. A fast attack in the 40–122 Hz range pushes the bars outward while sustained notes leave room for the next kick. The portrait’s `data-bass` setting controls the extra movement from 0 to 100 and defaults to 80.
+
+To regenerate the measurements, decode the approved MP3 to a 44.1 kHz stereo 16-bit PCM WAV and run `python3 scripts/spectrum.py /path/to/song.wav` with NumPy installed. The WAV stays outside the repository.
 
 - `src/card.mjs` renders the card. `src/contact.mjs` generates the vCard. `src/projects.ts` is the source for projects, contact details and titles.
 - `src/pages.mjs` renders the project studies, engineering index, build notes and shared music controls. `static/client.js` handles navigation, SVG curves, audio and project demos. `static/style.css` contains the responsive design.

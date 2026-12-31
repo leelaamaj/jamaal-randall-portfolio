@@ -2,8 +2,8 @@
 
 Usage: python3 scripts/spectrum.py song.wav [output.json]
 Requires NumPy. Input is a signed 16-bit stereo WAV.
-Rows are interleaved unsigned bytes. Bands run from bass to treble, then
-a single transient strength byte. Frame i is centered at i / fps seconds.
+Rows are interleaved unsigned bytes. Bands run from bass to treble, followed
+by broadband transient and bass impact. Frame i is centered at i / fps seconds.
 """
 from pathlib import Path
 import base64
@@ -64,13 +64,29 @@ flux = np.maximum(0,amp-np.vstack([np.zeros(BANDS),baseline[:-1]]))
 strength = .50*flux.mean(axis=1) + .25*flux[:,:4].mean(axis=1) + .25*flux[:,9:].mean(axis=1)
 peak = np.percentile(strength,99)
 beat = follow(np.clip((strength/peak-.06)/.94,0,1)**.8,.010,.075)
-values = np.rint(255*np.column_stack((bands,beat))).astype(np.uint8)
-assert values.shape==(frames,BANDS+1)
+
+# Compare the three lowest bands (40–122 Hz) with their recent amplitudes.
+# Use absolute levels so a faint vocal harmonic cannot drive a full kick.
+low = np.sqrt(energy[:,:3]) * [1, 1, .65]
+slow = follow(low,.048,.105)
+rise = np.maximum(0, low - np.vstack([np.zeros(3), slow[:-1]]))
+impact = np.linalg.norm(rise,axis=1)
+reference = max(np.percentile(impact,99), 1e-9)
+# A kick often peaks one frame after its onset. Catch that peak on an
+# existing attack, without starting a pulse ahead of the actual sound.
+impact = np.clip(np.r_[impact[1:],0], impact, 1.8*impact)
+attack = np.clip((impact/reference-.14)/.86,0,1)**.8
+kick = follow(attack,.007,.055)
+body = np.linalg.norm(low,axis=1)
+bass = .90*kick + .10*np.clip(body/max(np.percentile(body,98),1e-9),0,1)
+
+values = np.rint(255*np.column_stack((bands,beat,bass))).astype(np.uint8)
+assert values.shape==(frames,BANDS+2)
 packed = base64.b64encode(values.tobytes()).decode("ascii")
 output.write_text(json.dumps(dict(fps=FPS,bands=BANDS,frames=frames,data=packed),separators=(',',':'))+'\n')
 print("seconds",len(pcm)/rate,"frames",frames,"bytes",output.stat().st_size)
 print("frequency edges (Hz)",np.round(edges).astype(int))
 quantiles = [0,5,10,25,50,75,90,95,99,100]
 print("percentiles",quantiles)
-for label,v in [("bands",values[:,:-1]),("beat",values[:,-1]),("bass",values[:,:4]),("treble",values[:,9:16])]:
+for label,v in [("bands",values[:,:BANDS]),("beat",values[:,BANDS]),("bass impact",values[:,BANDS+1])]:
     print(label,np.round(np.percentile(v,quantiles),1))

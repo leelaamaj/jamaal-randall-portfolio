@@ -10,8 +10,10 @@
  // Only the tips move. Each frame comes from the song clock, including after a seek.
  function portraitSpectrum(ring,clock){
   const {fps,bands,frames,data}=json('#spectrum')
-  const bytes=atob(data),stride=bands+1,levels=new Float32Array(stride)
+  const bytes=atob(data),stride=bands+2,levels=new Float32Array(bands+1)
   const bars=ring.querySelector('[data-bars]'),outline=ring.querySelector('.grooves circle')
+  const peaks=ring.querySelector('[data-peaks]'),bloom=ring.querySelector('[data-bloom]')
+  const stops=ring.querySelectorAll('#portrait-ink stop')
   const face=ring.closest('[data-face]')
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
   const points=Array.from({length:144},(_,i)=>{
@@ -24,14 +26,19 @@
    const lo=Math.floor(f),hi=Math.min(lo+1,bands-1)
    const detail=(side*7+3)%bands
    const idle=bytes.charCodeAt(Math.floor(side*(frames-1)/72)*stride+bands)
-   return {at,lo,hi,mix:f-lo,detail,rest:.09+.25*Math.sqrt(idle/255)}
+   // Push hardest at the bass bands on either side. The arc between them
+   // still rises on every kick, leaving room for the other frequencies.
+   const weight=.69+.21*x*x+.10*Math.cos(6*a)
+   return {at,lo,hi,mix:f-lo,detail,weight,cap:i%2===0,rest:.09+.25*Math.sqrt(idle/255)}
   })
-  let playing=false,raf=0,last=-1,base,span
+  let playing=false,raf=0,last=-1,base,span,gain
   function layout(){
    const size=Math.min(78,Math.max(44,Number(ring.dataset.portraitSize)||56))
+   gain=Math.min(100,Math.max(0,Number(ring.dataset.bass??80)))/100
    base=3.2*size+16
-   span=Math.min(115,309-base)
+   span=Math.min(118,302-base)
    outline.setAttribute('r',base-8)
+   stops.forEach((stop,i)=>stop.setAttribute('offset',(base+span*i/2)/320))
    for(const p of points)p.start='M'+p.at(base)+'L'
    last=-1
   }
@@ -39,21 +46,34 @@
    const time=live?Math.max(0,Math.min(frames-1,clock()*fps)):-1
    if(time===last&&live)return
    last=time
+   let kick=0,peak=0
    if(live){
     const frame=Math.floor(time),mix=time-frame
-    const a=frame*stride,b=Math.min(frame+1,frames-1)*stride
-    for(let j=0;j<stride;j++){
-     const value=bytes.charCodeAt(a+j)*(1-mix)+bytes.charCodeAt(b+j)*mix
-     levels[j]=Math.pow(value/255,.7)
+    const sample=(j,ago=0)=>{
+     const a=(frame-ago)*stride+j,b=Math.min(a+stride,bytes.length-stride+j)
+     return (bytes.charCodeAt(a)*(1-mix)+bytes.charCodeAt(b)*mix)/255
+    }
+    for(let j=0;j<=bands;j++)levels[j]=sample(j)
+    kick=gain*sample(bands+1)
+    // A short peak hold leaves a dotted contour as the bars fall back.
+    // Read past samples directly so pause, seeking and slow displays agree.
+    peak=kick
+    for(let n=1;n<=4&&n<=frame;n++){
+     peak=Math.max(peak,gain*sample(bands+1,n)*(1-.05*n*n))
     }
    }
-   let path=''
+   let path='',caps=''
    for(const p of points){
     const level=levels[p.lo]*(1-p.mix)+levels[p.hi]*p.mix
-    const length=live ? .075+.49*level+.15*levels[p.detail]+.285*levels[bands] : p.rest
-    path+=p.start+p.at(base+span*length)
+    const body=live ? .065+.32*level+.115*levels[p.detail]+.10*levels[bands] : p.rest
+    const edge=base+span*body,travel=span*(1-body)*p.weight
+    path+=p.start+p.at(edge+travel*kick)
+    if(live&&p.cap)caps+='M'+p.at(edge+travel*peak+10)+'h.1'
    }
    bars.setAttribute('d',path)
+   peaks.setAttribute('d',caps)
+   peaks.setAttribute('opacity',live ? .25+.64*peak : 0)
+   bloom.setAttribute('opacity',.12*kick+.05*peak)
   }
   function tick(){
    paint(true)
@@ -66,7 +86,7 @@
    else if(!face.hidden&&!document.hidden&&window.requestAnimationFrame)tick()
   }
   const changes=new MutationObserver(()=>{layout();refresh()})
-  changes.observe(ring,{attributeFilter:['data-portrait-size','data-no-motion']})
+  changes.observe(ring,{attributeFilter:['data-portrait-size','data-bass','data-no-motion']})
   changes.observe(face,{attributeFilter:['hidden']})
   reduce.addEventListener('change',refresh)
   document.addEventListener('visibilitychange',refresh)

@@ -34,8 +34,21 @@ function miniPlayer({playButton, wave, sleeve, platforms, feedback}) {
 
 const portrait = `<a class="portrait-ring" href="#about" aria-label="About Jamaal Randall">
   <svg class="grooves" aria-hidden="true" viewBox="0 0 640 640" fill="none" stroke="currentColor" width="640" height="640">
+    <defs>
+      <radialGradient id="portrait-ink" gradientUnits="userSpaceOnUse" cx="320" cy="320" r="320">
+        <stop offset=".61" stop-color="currentColor"/>
+        <stop offset=".76" class="ink-mid"/>
+        <stop offset=".94" class="ink-tip"/>
+      </radialGradient>
+      <radialGradient id="portrait-glow">
+        <stop offset=".55" stop-color="currentColor"/>
+        <stop offset="1" class="ink-tip" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
     <circle cx="320" cy="320" r="187.2" stroke-width="1.5" opacity=".4"/>
-    <path data-bars stroke-width="4.2" stroke-linecap="round"/>
+    <circle data-bloom cx="320" cy="320" r="318" fill="url(#portrait-glow)" stroke="none" opacity="0"/>
+    <path data-bars stroke="url(#portrait-ink) currentColor" stroke-width="4.4" stroke-linecap="round"/>
+    <path data-peaks stroke-width="4.6" stroke-linecap="round" opacity="0"/>
   </svg>
   <img src="/media/jamaal-760.webp" alt="Jamaal Randall smiling" width="760" height="760" srcset="/media/jamaal-400.webp 400w, /media/jamaal-760.webp 760w" sizes="(max-width: 700px) 36vw, 290px" fetchpriority="high">
   <span>About me ${up}</span>

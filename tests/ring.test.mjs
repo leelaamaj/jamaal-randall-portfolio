@@ -5,7 +5,7 @@ import { check, read } from './audio.test.mjs'
 
 const require = createRequire(import.meta.url)
 
-function portrait(t, reduced = false) {
+function portrait(t, reduced = false, spectrum) {
   const { JSDOM, VirtualConsole } = require(process.env.JSDOM_PATH || 'jsdom')
   const errors = []
   const { window: w } = new JSDOM(read('index.html'), {
@@ -43,6 +43,7 @@ function portrait(t, reduced = false) {
     this.dispatchEvent(new w.Event('pause'))
   }
   w.HTMLMediaElement.prototype.load = () => {}
+  if (spectrum) w.document.querySelector('#spectrum').textContent = JSON.stringify(spectrum)
   w.eval(read('client.js'))
   const ring = w.document.querySelector('.portrait-ring')
   const svg = ring.querySelector('.grooves')
@@ -82,6 +83,66 @@ function measure(d, size = 56) {
   }
   return { bases, lengths }
 }
+
+check('Bass hits push the whole ring farther than treble and replay exactly on seek', t => {
+  // Hold the other channels constant to isolate bass impact from broadband attacks.
+  const fps = 30, bands = 16, frames = 60, stride = bands + 2
+  const bytes = Buffer.alloc(frames * stride)
+  bytes[15 * stride + bands + 1] = 255 // bass impact at 0.5s
+  bytes[30 * stride + bands - 1] = 255 // top frequency band at 1s
+  const { toggle, at, path, tick } = portrait(t, false, {
+    fps, bands, frames, data: bytes.toString('base64')
+  })
+  const idle = path()
+  toggle()
+  const quiet = measure(at(0))
+  const bass = at(0.5)
+  const travel = d => {
+    const { bases, lengths } = measure(d)
+    assert.deepEqual(bases, quiet.bases)
+    return lengths.reduce((sum, length, i) => sum + length - quiet.lengths[i], 0) / lengths.length
+  }
+  const kick = travel(bass)
+  assert.ok(kick > 35, 'a full bass hit extends the bars by over 35 SVG units on average')
+  assert.ok(kick > 3 * travel(at(1)), 'bass has more reach than treble')
+  assert.equal(at(0.5), bass, 'seeking back reproduces the beat')
+  tick(60)
+  assert.equal(path(), bass, 'a stalled audio clock holds the same frame')
+  toggle()
+  tick(60)
+  assert.equal(path(), idle, 'pausing on a kick returns to the resting ring')
+})
+
+check('JAZZMAN double kick separates at normal gain and the editor adjusts both hits', async t => {
+  const { toggle, at, ring, path } = portrait(t)
+  const peaks = ring.querySelector('[data-peaks]')
+  const mean = d => {
+    const { lengths } = measure(d)
+    return lengths.reduce((a, b) => a + b) / lengths.length
+  }
+  toggle()
+  const first = mean(at(85.5))
+  const dip = mean(at(85 + 20 / 30))
+  const second = mean(at(85.7))
+  assert.ok(Math.min(first, second) > dip + 25)
+  const caps = peaks.getAttribute('d')
+  assert.ok(caps && !caps.includes('NaN'))
+  ring.dataset.bass = '0'
+  await settle()
+  assert.ok(mean(path()) < second - 25)
+  ring.dataset.bass = '100'
+  await settle()
+  assert.ok(mean(path()) > second + 5)
+  ring.dataset.portraitSize = '78'
+  await settle()
+  measure(at(50.8), 78)
+  for (const [, x, y] of peaks.getAttribute('d').matchAll(/M([\d.]+) ([\d.]+)/g)) {
+    assert.ok(Math.hypot(x - 320, y - 320) < 317, 'peak markers fit the circle')
+  }
+  toggle()
+  assert.equal(peaks.getAttribute('opacity'), '0')
+  assert.equal(ring.querySelector('[data-bloom]').getAttribute('opacity'), '0')
+})
 
 check('The beat changes bar lengths within a second while every base stays fixed', t => {
   const { path, toggle, at, tick, ring } = portrait(t)
