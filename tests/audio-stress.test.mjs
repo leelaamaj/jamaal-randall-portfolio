@@ -61,6 +61,63 @@ check('Early PAUSE events do not erase a pending request or disarm its timeout',
   assert.equal(plays.length, 1)
 })
 
+function checkListeningLinks(status) {
+  assert.equal(status.closest('[hidden],dialog:not([open])'), null)
+  for (const href of [
+    'https://soundcloud.com/leelaamajwolfe/jazzman',
+    'https://open.spotify.com/track/2qTCBDQrQHYWhCAJcjznpC',
+    'https://music.apple.com/us/album/jazzman/1813529685?i=1813529686'
+  ]) {
+    const link = status.querySelector('a[href="' + href + '"]')
+    assert.ok(link?.textContent.trim(), 'Missing listening link for ' + href)
+    assert.equal(link.closest('[hidden]'), null)
+  }
+}
+
+for (const action of ['play', 'cancel']) {
+  check('A 1.5s stall after READY reveals the existing player and clears help on ' + action, t => {
+    const { w, $, all, toggle, instances, labels, plays } = player(t)
+    const timers = new Map()
+    let id = 0
+    w.setTimeout = (fn, ms) => { timers.set(++id, { fn, ms }); return id }
+    w.clearTimeout = key => timers.delete(key)
+    toggle()
+    const widget = instances[0]
+    widget.emit('READY')
+    const status = $('.player [data-player-error]')
+    assert.ok(status.hidden)
+    const help = [...timers].find(([, timer]) => timer.ms === 1500)
+    assert.ok(help, 'Expected a short timer for native playback help')
+    timers.delete(help[0])
+    help[1].fn()
+    labels('Cancel')
+    assert.equal(all('iframe').length, 1)
+    assert.equal($('.player [data-widget] iframe'), widget.frame)
+    assert.equal(widget.frame.closest('[hidden]'), null)
+    checkListeningLinks(status)
+    if (action === 'play') {
+      widget.emit('PLAY')
+      labels('Pause')
+      assert.equal($('.player iframe'), widget.frame)
+    } else {
+      toggle()
+      labels('Play')
+      assert.equal(all('iframe').length, 0)
+    }
+    assert.equal(plays.length, 1)
+    assert.ok(all('[data-player-error]').every(el => el.hidden))
+    assert.equal(timers.size, 0)
+  })
+}
+
+check('A failed SDK offers direct SoundCloud, Spotify and Apple Music links', t => {
+  const { w, $, toggle, labels } = player(t, '/', false)
+  toggle()
+  $('script[data-soundcloud]').dispatchEvent(new w.Event('error'))
+  labels('Play')
+  checkListeningLinks($('.player [data-player-error]'))
+})
+
 for (const event of ['load', 'error']) {
   check('Cancellation before SDK ' + event + ' leaves the page silent', async t => {
     const { w, $, all, Widget, instances, toggle, labels, plays } = player(t, '/', false)

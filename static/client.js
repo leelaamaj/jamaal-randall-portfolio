@@ -216,12 +216,14 @@
    }
   }
   // Attach the SDK before the frame can send READY. The frame can also work on its own.
-  let frame,widget,ready=false,deadline,loaderTimer,unbind=()=>{},cancelLoad=()=>{}
-  const service=$('.platforms a[href^="https://soundcloud.com/"]')
+  let frame,widget,ready=false,deadline,loaderTimer,helpTimer,unbind=()=>{},cancelLoad=()=>{}
+  const alternatives=['soundcloud.com','open.spotify.com','music.apple.com']
+   .map(host=>$('.platforms a[href^="https://'+host+'/"]')).filter(Boolean)
   const slot=()=>$(modal.open?'#song [data-widget]':'.player [data-widget]')
   function endWait(){
    clearTimeout(deadline)
    clearTimeout(loaderTimer)
+   clearTimeout(helpTimer)
    cancelLoad()
    cancelLoad=()=>{}
    pending=false
@@ -234,6 +236,7 @@
    frame?.remove()
    frame=widget=null
    ready=false
+   notice()
    updateControls(false)
   }
   function pause(){
@@ -252,17 +255,17 @@
   function showHelp(message){
    notice(message)
    for(const error of errors){
-    const link=document.createElement('a')
-    link.href=service.href
-    link.textContent='Open JAZZMAN on SoundCloud'
-    link.target='_blank'
-    link.rel='noopener noreferrer'
-    error.append(' ',link,'.')
+    alternatives.forEach((source,i)=>{
+     const link=source.cloneNode(false)
+     link.textContent=source.firstChild.textContent.trim()
+     link.setAttribute('aria-label','Open JAZZMAN on '+link.textContent)
+     error.append(i?' · ':' ',link)
+    })
    }
   }
   function blocked(){
    release()
-   showHelp('This view couldn’t load the player.')
+   showHelp('This view couldn’t load the player. Listen on')
   }
   function createFrame(){
    const params=new URLSearchParams({
@@ -295,7 +298,7 @@
     updateControls(false)
    }
    if(!frame)createFrame()
-   showHelp('Use the SoundCloud play button below or listen in a new tab.')
+   showHelp('If the player is unavailable, listen on')
   }
   function beginWait(){
    const attempt=request
@@ -304,6 +307,16 @@
    deadline=setTimeout(()=>{
     if(attempt===request&&pending&&!disposed)nativeFallback()
    },8000)
+  }
+  function requestPlay(){
+   // Some browsers require a second tap in the widget itself. Reveal it without
+   // replacing the frame or resetting its position while waiting for PLAY.
+   const attempt=request
+   helpTimer=setTimeout(()=>{
+    if(attempt===request&&pending&&ready&&!disposed)
+     showHelp('Still waiting for playback? Listen on')
+   },1500)
+   try{widget.play()}catch{nativeFallback()}
   }
   function connect(){
    const attempt=++request
@@ -353,7 +366,7 @@
      if(!pending)return
      try{
       if(position>0)w.seekTo(Math.round(position*1000))
-      w.play()
+      requestPlay()
      }catch{nativeFallback()}
     })
    }
@@ -390,7 +403,7 @@
    notice()
    if(ready){
     beginWait()
-    try{widget.play()}catch{nativeFallback()}
+    requestPlay()
    }else{
     if(frame)release()
     connect()
