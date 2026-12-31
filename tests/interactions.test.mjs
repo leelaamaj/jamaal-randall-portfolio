@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import { setImmediate as settle } from 'node:timers/promises'
+import { contacts } from '../src/projects.ts'
 
 const require = createRequire(import.meta.url)
 let jsdom
@@ -17,12 +18,13 @@ const { JSDOM, VirtualConsole } = jsdom ? require(jsdom) : {}
 const check = (name, run) => test(name, { skip: jsdom ? false : 'Optional jsdom unavailable' }, run)
 const read = file => readFileSync(new URL('../dist/' + file, import.meta.url), 'utf8')
 
-async function page(t, route = '/', { origin = 'https://example.test', status = 200 } = {}) {
+async function page(t, route = '/', hash = '') {
+  const origin = 'https://example.test'
   const errors = []
   const console = new VirtualConsole()
   console.on('jsdomError', error => errors.push(error.message))
   const { window: w } = new JSDOM(read(route.slice(1) + 'index.html'), {
-    url: origin + route, runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: console
+    url: origin + route + hash, runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: console
   })
   t.after(() => {
     w.close()
@@ -57,23 +59,18 @@ async function page(t, route = '/', { origin = 'https://example.test', status = 
   w.HTMLMediaElement.prototype.play = async () => {}
   w.HTMLMediaElement.prototype.pause = () => {}
 
-  const posts = []
   w.fetch = async (path, init = {}) => {
     const url = new URL(path, w.location.href)
     const method = (init.method || 'GET').toUpperCase()
     if (url.origin === origin && method === 'GET' && url.pathname === '/media/jazzman-features.json') {
       return Response.json(JSON.parse(read('media/jazzman-features.json')))
     }
-    if (url.origin === origin && method === 'POST') {
-      posts.push({ path: url.pathname, fields: new URLSearchParams(init.body) })
-      return new Response('', { status })
-    }
     errors.push(method + ' ' + url.href)
     throw new Error('Unexpected request')
   }
   w.eval(read('client.js'))
   await settle()
-  return { w, $, input, click, posts }
+  return { w, $, input, click }
 }
 
 check('Phone menu toggles extra links on a full project page', async t => {
@@ -81,6 +78,7 @@ check('Phone menu toggles extra links on a full project page', async t => {
   assert.equal($('#nav-extra').hidden, true)
   click('#menu')
   assert.equal($('#nav-extra').hidden, false)
+  assert.equal($('#nav-extra .contact-link').href, 'mailto:' + contacts.email)
   click('#menu')
   assert.equal($('#nav-extra').hidden, true)
 })
@@ -164,37 +162,13 @@ check('SnackCheck rejects incomplete data instead of retaining the last rating',
   assert.doesNotMatch($('#trace').textContent, /\bunhealthy\b/i)
 })
 
-for (const [scenario, origin, status, expected] of [
-  ['offline preview', 'https://example.test', 200, /preview|local|not sent|not connected|offline|demo/i],
-  ['accepted', 'https://jamaalrandall.com', 200, /sent|thank|received|delivered/i],
-  ['rejected', 'https://jamaalrandall.com', 500, /could|unable|failed|try again|didn.t|did not|error|email/i]
-]) {
-  check('Inquiry form with mock transport: ' + scenario, async t => {
-    const { $, w, posts } = await page(t, '/', { origin, status })
-    const form = $('#inquiry')
-    const { name, email, interest, message } = form.elements
-    name.value = 'Demo Visitor'
-    email.value = 'visitor@example.test'
-    interest.value = Array.from(interest.options).find(o => o.value && !o.disabled).value
-    message.value = 'Test message with symbols & accents, sent to a mock only.'
-    assert.ok(form.checkValidity())
-    const before = new w.FormData(form)
-    const event = new w.Event('submit', { cancelable: true, bubbles: true })
-    form.dispatchEvent(event)
-    assert.ok(event.defaultPrevented)
-    await settle()
-    const feedback = $('#status').textContent
-    assert.match(feedback, expected)
-    if (origin === 'https://example.test') {
-      assert.equal(posts.length, 0)
-      return
-    }
-    assert.equal(posts.length, 1)
-    assert.equal(posts[0].path, '/')
-    assert.equal(posts[0].fields.get('form-name'), 'portfolio-inquiry')
-    for (const field of ['name', 'email', 'interest', 'message']) {
-      assert.equal(posts[0].fields.get(field), before.get(field))
-    }
-    if (status >= 400) assert.equal(message.value, before.get('message'))
+for (const hash of ['#contact', '#offers']) {
+  check('Opening ' + hash + ' directly focuses the email on the front of the card', async t => {
+    const { $, w } = await page(t, '/', hash)
+    const email = $('.card-top a.mail')
+    assert.equal($('#identity').closest('[hidden]'), null)
+    assert.equal(email.closest('[hidden]'), null)
+    assert.equal(email.href, 'mailto:' + contacts.email)
+    assert.equal(w.document.activeElement, email)
   })
 }

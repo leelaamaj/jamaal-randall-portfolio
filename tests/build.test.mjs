@@ -115,7 +115,7 @@ test('Unique page titles, canonical links, structured data and social previews',
  assert.equal(names.size,7);assert.equal(assets.size,7)
 })
 test('All internal destinations exist, including legacy section fragments',()=>{
- for(const [path,ids] of [['/',['work','experience','offers','contact']],['/engineering/',['projects','snackcheck','voice-command-api','trackflow','open-floor']]]){
+ for(const [path,ids] of [['/',['identity','work','about','experience']],['/engineering/',['projects','snackcheck','voice-command-api','trackflow','open-floor']]]){
   for(const id of ids)assert.ok(content(path).includes('id="'+id+'"'),id)
  }
  for(const path of paths){
@@ -138,9 +138,15 @@ test('All internal destinations exist, including legacy section fragments',()=>{
   assert.ok(content('/engineering/').includes('href="/'+p.id+'/"'))
  }
 })
-test('Form metadata, honeypot and fallback survive generation',()=>{
- const html=content('/')
- for(const attr of ['name="portfolio-inquiry"','data-netlify="true"','data-netlify-honeypot="bot-field"','name="bot-field"','name="form-name" value="portfolio-inquiry"','name="page"','name="email"','name="message"','name="name"','name="interest"','mailto:'+contacts.email])assert.ok(html.includes(attr),attr)
+test('Project navigation and the engineering contact link go straight to email',()=>{
+ const href='href="mailto:'+contacts.email+'"'
+ for(const path of paths.filter(path=>path!=='/')){
+  const html=content(path)
+  const link=html.match(/<a\b[^>]*class="contact-link"[^>]*>/)?.[0]
+  assert.ok(link?.includes(href),path)
+  assert.doesNotMatch(html,/href="\/#(?:contact|offers)"|<form\b/)
+  if(path==='/engineering/')assert.ok(html.match(/<a\b[^>]*class="next"[^>]*>/)?.[0].includes(href))
+ }
 })
 test('Sample times, values and fixture counts stay grounded',()=>{
  const {columns,rows,duration_seconds}=JSON.parse(read('/media/jazzman-features.json'))

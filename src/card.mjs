@@ -1,9 +1,9 @@
+import {emailHref} from './contact.mjs'
 import {contacts as c, projects} from './projects.ts'
 
 const icon = (path, size = 24) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65"><path d="${path}"/></svg>`
 const pin = icon('M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1116 0ZM15 10a3 3 0 11-6 0 3 3 0 016 0Z')
-const download = icon('M12 2v13m-6-6 6 6 6-6M2 14v6q0 1 1 1h18q1 0 1-1v-6')
 const next = icon('M2 12h19m-8-8 8 8-8 8')
 const back = icon('M22 12H3m8-8-8 8 8 8')
 const up = icon('M5 19 19 5H6m13 0v13')
@@ -79,7 +79,7 @@ function about() {
     <div class="face-intro">
       <h2 id="about-title">About me<span>.</span></h2>
       <p>I’m a developer and recording artist in Los Angeles. At Venice Music, I helped artists plan releases. Now I build AI workflows at Heirs of Afrika and prototype tools I wish I had in the studio.</p>
-      <div class="more-links"><a href="#work">View work ${next}</a><a href="#contact">Contact ${next}</a></div>
+      <div class="more-links"><a href="#work">View work ${next}</a><a href="/engineering/">Engineering ${next}</a></div>
     </div>
     <div id="experience" class="history">
       <p><b>Heirs of Afrika</b>AI &amp; Growth Strategy Consultant · Present</p>
@@ -96,8 +96,8 @@ export function card(parts) {
     <canvas class="sound-print" aria-hidden="true"></canvas>
     <header class="card-top">
       <span class="brand-ink">${mark}</span>
-      <a class="go-home" href="/#main">${back} Back to card</a>
-      <a class="save" href="/Jamaal-Randall.vcf" download="Jamaal-Randall.vcf">${download} Save contact</a>
+      <a class="go-home" aria-label="Back to card" href="/#main">${back}<span>Back<span class="back-detail"> to card</span></span></a>
+      <a class="mail" href="${emailHref}" title="${c.email}">${c.email} ${up}</a>
     </header>
     <div class="faces">
       <section data-face id="identity" aria-labelledby="name">
@@ -107,20 +107,13 @@ export function card(parts) {
           <p class="city">${pin}Los Angeles, CA</p>
           <div class="card-actions">
             <a href="#work" class="view-work">View work ${next}</a>
-            <a class="mail" href="mailto:${c.email}" title="${c.email}">Email me ${up}</a>
+            <a class="about-link" href="#about">About me ${up}</a>
           </div>
         </div>
         ${portrait}
       </section>
       ${work()}
       ${about()}
-      <section data-face id="contact" tabindex="-1" aria-labelledby="contact-title">
-        <div class="face-intro" id="offers">
-          <h2 id="contact-title">Let’s talk<span>.</span></h2>
-          <a class="address" href="mailto:${c.email}">${c.email} ${up}</a>
-        </div>
-        ${parts.form}
-      </section>
     </div>
     <div class="card-base">
       ${miniPlayer(parts)}

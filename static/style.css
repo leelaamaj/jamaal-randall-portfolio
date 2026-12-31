@@ -76,11 +76,6 @@ nav .contact-link:hover{background:var(--ink);color:var(--paper);border-color:va
 .feature h2,.viewer h2,.study h2,.process h2,.lab h2{margin:.28em 0 .4em}
 .feature h2+p,.viewer h2+p,.study h2+p{margin-top:0}
 .how,.tech article,.lab{align-items:start}
-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.4em}
-form label{font-size:.86em;font-weight:500}
-input:not([type=range]),select,textarea{display:block;border:0;border-radius:0;border-bottom:1px solid var(--ink);width:100%;min-width:0;background:transparent;font:400 16px/1.4 var(--sans);padding:9px 0;min-height:44px;resize:vertical}
-.wide{grid-column:1/-1}
-#status{font-size:.87em;color:var(--blue);max-width:none}
 footer{border-top:var(--rule);padding:2em 0;font-size:.88em;gap:1em}
 footer .mono{font-size:2.45em}
 footer .brand>span+span{font-size:.85em}
@@ -258,7 +253,6 @@ html:not(.js) #comparison i{display:none}
  .feature,.how,.study,.viewer,.tech article,.lab,#replay{grid-template-columns:minmax(0,1fr);gap:26px}
  .listen{font-size:19px}
  h3{font-size:33px}
- form{grid-template-columns:1fr;gap:1.1em}
  footer{font-size:13px;gap:8px}
  footer>a:nth-child(2){margin:0}
  footer .brand{flex-shrink:0}
@@ -446,7 +440,7 @@ html:not(.js) .player-row{display:none}
   .resonating .who h1 span {
     text-shadow:0 0 calc(14px * var(--echo)) color-mix(in srgb,var(--blue) 65%,transparent);
   }
-  .resonating .profiles a svg,.resonating .more-links svg,.resonating .address svg {
+  .resonating .profiles a svg,.resonating .more-links svg,.resonating .mail svg {
     color:color-mix(in srgb,var(--blue) calc(100% * var(--arrival)),var(--ink));
     translate:calc(3px * var(--echo)) calc(-3px * var(--echo));
   }
@@ -464,26 +458,27 @@ html:not(.js) .player-row{display:none}
 }
 .paper a { text-decoration:none }
 .paper .player-error a { text-decoration:underline }
-.paper :where(.save,.go-home,.card-actions a,.profiles a,.more-links a,.address,.city,.service-options>a) {
+.paper :where(.mail,.go-home,.card-actions a,.profiles a,.more-links a,.city,.service-options>a) {
   display:inline-flex; align-items:center; gap:.38em; min-height:44px;
 }
-.paper :where(.save,.go-home,.card-actions a,.profiles a,.more-links a,.address,.city,.service-options>a,.selection a,.portrait-ring span) svg {
+.paper :where(.mail,.go-home,.card-actions a,.profiles a,.more-links a,.city,.service-options>a,.selection a,.portrait-ring span) svg {
   width:1em; height:1em; transition:transform .25s;
 }
-.paper a:is(.save,.go-home,.mail,.address):hover,.profiles a:hover,.more-links a:hover,.selection a:hover,.service-options a:hover { color:var(--blue) }
-.paper :is(.profiles,.selection,.mail) a:hover svg,.mail:hover svg { transform:translate(2px,-2px) }
+.paper a:is(.mail,.go-home,.about-link):hover,.profiles a:hover,.more-links a:hover,.selection a:hover,.service-options a:hover { color:var(--blue) }
+.paper :is(.profiles,.selection) a:hover svg,.mail:hover svg,.about-link:hover svg { transform:translate(2px,-2px) }
 .card-top {
   position:relative; z-index:2; pointer-events:none;
-  height:11.4cqw; display:flex; align-items:flex-start; justify-content:space-between;
+  min-height:11.4cqw; display:flex; align-items:flex-start; justify-content:space-between;
   margin:0 3.65cqw 0 4.25cqw; padding-top:3.15cqw;
   font-size:clamp(14px,1.69cqw,20px); font-weight:500; letter-spacing:-.03em;
 }
 .card-top a { pointer-events:auto }
+.card-top .go-home,.card-top svg { flex-shrink:0 }
+.card-top { gap:12px }
+@media(max-width:440px){ .back-detail { display:none } }
 .brand-ink { display:flex; color:var(--blue) }
 .jr { width:7.35cqw; height:auto; transform:translate(-.45cqw,.4cqw) }
-.paper .save { margin-top:calc(.95cqw - 22px); gap:.6em; text-shadow:0 0 5px var(--paper) }
-.paper .save svg { width:1.23em; height:1.23em; stroke-width:1.5 }
-.save:hover svg { transform:translateY(3px) }
+.paper .mail { margin-top:calc(.95cqw - 22px); gap:.35em; overflow-wrap:anywhere; line-height:1.25; text-shadow:0 0 5px var(--paper) }
 .go-home { font-size:1em; margin-top:calc(.95cqw - 22px) }
 .go-home:hover svg { transform:translateX(-4px) }
 .paper:not([data-current]) .go-home,.paper[data-current]:not([data-current=identity]) .brand-ink { display:none }
@@ -603,11 +598,6 @@ html:not(.js) .faces>section+section { border-top:var(--line); padding:3em 0 }
 .selection svg { grid-column:3; grid-row:1/3 }
 .history b { color:var(--ink); align-self:auto }
 .history p { align-content:center; gap:.25em }
-.paper #contact { grid-template-columns:35% 59% }
-.paper form { font-size:max(16px,1.52cqw); gap:.8em 1.5em }
-.paper .solid { border-radius:4em }
-.paper .address { margin-top:1em; font-size:max(16px,1.8cqw) }
-.paper .address:hover { color:var(--blue) }
 @media(max-width:895px){
   .card-hitbox { width:94vw }
   .card-base { gap:3.5cqw }
@@ -615,18 +605,16 @@ html:not(.js) .faces>section+section { border-top:var(--line); padding:3em 0 }
   .mini [data-play] { margin-left:.4cqw }
   .mini .play-icon:after { scale:.75 }
   .more-links { gap:1em }
-  .paper #contact { grid-template-columns:32% 62%; padding-top:1em }
 }
 @media(max-width:700px){
   .desk { padding:18px 0 }
   .card-hitbox { width:min(calc(100vw - 28px),460px) }
   .paper { border-radius:20px }
-  .paper .save svg { background:transparent }
-  .card-top { height:auto; align-items:center; margin:0 6cqw; padding-top:4cqw; font-size:15px }
+  .card-top { min-height:0; align-items:center; margin:0 6cqw; padding-top:4cqw; font-size:15px }
   .jr { width:12cqw; transform:none }
-  .paper .go-home,.paper .save { margin:0 }
+  .paper .go-home,.paper .mail { margin:0 }
   .faces { margin:0 6cqw }
-  .paper section[data-face],.paper #identity,.paper #contact {
+  .paper section[data-face],.paper #identity {
     grid-template-columns:minmax(0,1fr); gap:18px; min-height:0; padding:6cqw 0;
   }
   .paper #identity { gap:2.1cqw; text-align:center; padding:0 0 7.2cqw }
@@ -658,12 +646,11 @@ html:not(.js) .faces>section+section { border-top:var(--line); padding:3em 0 }
   .selection span,.history b { font-size:19px }
   .selection small,.history p { line-height:1.25; font-size:14px }
   .history p { min-height:0; padding:.9em 0 }
-  .paper .address { margin:0 }
 }
 @media(max-width:370px){
   .card-hitbox { width:calc(100vw - 16px) }
   .card-top,.faces,.card-base { margin-inline:5cqw }
-  .paper .go-home,.paper .save,.profiles { font-size:14px }
+  .paper .go-home,.paper .mail,.profiles { font-size:14px }
   .mini .player-row { gap:1.7cqw }
   .mini [data-play] { margin:0 }
   .mini .play-icon { width:35px }

@@ -184,6 +184,10 @@
    stage.classList.remove('resonating')
    for(const key of ['--reach','--beat','--echo','--arrival'])stage.style.removeProperty(key)
   }
+  function ease(value){
+   const t=Math.max(0,Math.min(1,value))
+   return t*t*(3-2*t)
+  }
   function paint(live){
    const time=live?Math.max(0,Math.min(frames-1,clock()*fps)):-1
    if(time===last&&live)return
@@ -204,7 +208,9 @@
      peak=Math.max(peak,gain*sample(bands+1,n)*(1-.05*n*n))
     }
     const seconds=time/fps
-    const reach=1-Math.pow(1-time/(frames-1),1.65)
+    // Expand through the intro, with a push on JAZZMAN’s first downbeat.
+    // Use playback time so seeking back restores the same wavefront.
+    const reach=.78*ease(seconds/18)+.22*ease((seconds-12.8)/1.5)
     const arrival=Math.min(1,Math.max(0,(reach-.23)*2.15))
     const delayed=distance=>{
      const lag=distance*fps*1.15
@@ -309,18 +315,18 @@
   const card=$('.paper'),faces=all('.faces > section[data-face]'),options=$('.services')
   const releaseHover=cardHover(card)
   const front=$('#identity'),home=$('.go-home')
-  const aliases={experience:'about',offers:'contact'}
   const summary=options.querySelector('summary')
   const show=(focus=true)=>{
    const key=location.hash.replace(/^#(home\/)?/,'')
-   const face=faces.find(el=>el.id===(aliases[key]||key))||front
+   const email=key==='contact'||key==='offers'
+   const face=faces.find(el=>el.id===(key==='experience'?'about':key))||front
    const trigger=card.dataset.current
    card.dataset.current=face.id
    faces.forEach(el=>el.hidden=el!==face)
    home.hidden=face===front
    options.open=false
-   if(focus||face!==front){
-    const target=face===front?$(trigger==='about'?'.portrait-ring':'.view-work'):face
+   if(focus||face!==front||email){
+    const target=email?$('.mail'):face===front?$(trigger==='about'?'.portrait-ring':'.view-work'):face
     target.focus({preventScroll:true})
     if(window.scrollY>0)window.scrollTo(0,0)
    }
@@ -862,29 +868,6 @@
   bind('[data-case]','click',e=>run(e.currentTarget.dataset.case))
   run(samples[0].id)
  }
- function inquiry(){
-  const form=$('#inquiry'),status=$('#status'),btn=form.querySelector('button')
-  const production=location.protocol==='https:' && ['jamaalrandall.com','www.jamaalrandall.com'].includes(location.hostname) && !window.portfolioReview
-  if(!production)status.textContent='Preview only. Sending is disabled.'
-  const msg=form.elements.namedItem('message')
-  msg.oninput=()=>msg.setCustomValidity('')
-  form.onsubmit=async e=>{
-   e.preventDefault()
-   if(btn.disabled)return
-   if(!msg.value.trim())msg.setCustomValidity('Please enter a message.')
-   if(!form.reportValidity())return
-   if(!production){status.textContent='Preview only. Your message was not sent.';return}
-   btn.disabled=true
-   status.textContent='Sending…'
-   try{
-    const response=await fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(form)).toString()})
-    if(!response.ok)throw Error()
-    form.reset()
-    status.textContent='Thank you. Your message was sent.'
-   }catch{status.textContent='I couldn’t receive that message. Try again or use the email link.'}
-   finally{btn.disabled=false}
-  }
- }
  function init(){
   detach()
   document.documentElement.classList.add('js')
@@ -894,7 +877,6 @@
   if($('#replay'))replay()
   if($('#angle'))cat()
   if($('#trace'))trace()
-  if($('#inquiry'))inquiry()
  }
  window.setupPortfolio=init
  init()

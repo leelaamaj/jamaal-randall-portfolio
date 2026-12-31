@@ -1,3 +1,4 @@
+import {emailHref} from './contact.mjs'
 import {card} from './card.mjs'
 import {readFileSync,statSync} from 'node:fs'
 import {projects, contacts as c, titles} from './projects.ts'
@@ -16,7 +17,7 @@ export function header(id){
  return `<a href="#main" class="skip">Skip to content</a><header class="head wrap">
  <a class="brand" href="/" aria-label="Jamaal Randall, home">${mark}<span>Jamaal Randall</span></a>
  <nav aria-label="Main"><a href="/#work">Work</a>
- <div id="nav-extra"><a href="/engineering/" ${id==='engineering'?'aria-current="page"':''}>Engineering</a><a href="/#about">About</a><a class="contact-link" href="/#contact">Contact ${arrow}</a></div>
+ <div id="nav-extra"><a href="/engineering/" ${id==='engineering'?'aria-current="page"':''}>Engineering</a><a href="/#about">About</a><a class="contact-link" href="${emailHref}">Email me ${arrow}</a></div>
  ${resume}<button id="menu" type="button" aria-controls="nav-extra" aria-expanded="false" aria-label="More links"><span></span><span></span></button>
  </nav></header>`
 }
@@ -94,16 +95,8 @@ const song = `<dialog id="song" aria-labelledby="song-title">
  <p id="song-notes">Press play or explore in silence. The outer ring traces level, the inner ring follows brightness and the small marks track sound onsets. I paired the recording with three scenes from my AI-assisted video treatment.</p></div>
  </div>
  </dialog><script id="measurements" type="application/json">${JSON.stringify(data)}</script>`
-const form = `<form id="inquiry" name="portfolio-inquiry" method="POST" action="/" data-netlify="true" data-netlify-honeypot="bot-field">
- <input type="hidden" name="form-name" value="portfolio-inquiry"><input type="hidden" name="page" value="jamaalrandall.com">
- <label hidden>Leave empty<input name="bot-field" tabindex="-1" autocomplete="off"></label>
- <label>Name<input name="name" required maxlength="100" autocomplete="name" pattern=".*[^ ].*" title="Enter your name"></label>
- <label>Email<input name="email" required type="email" maxlength="254" autocomplete="email"></label>
- <label class="wide">What’s on your mind?<select name="interest" required><option value="">Choose a topic</option><option>Creative technology role</option><option>Music or campaign collaboration</option><option>Engineering project</option><option>Something else</option></select></label>
- <label class="wide">Message<textarea name="message" rows="3" required maxlength="4000"></textarea></label>
- <div class="wide"><button class="solid" type="submit">Send message ${arrow}</button><p id="status" role="status"></p></div></form>`
 function home(){
- return card({form, song, sleeve, playButton, wave, feedback, platforms})
+ return card({song, sleeve, playButton, wave, feedback, platforms})
 }
 const back = `<a href="/#work" class="back">← All work</a>`
 const index = p => '0'+(projects.indexOf(p)+1)
@@ -171,7 +164,7 @@ function engineering(){
  <article id="voice-command-api"><h3>Voice Command API</h3><p>I built the FastAPI backend for a 4Geeks starter app. It transcribes voice commands and routes spoken and typed instructions through the same task logic.</p>${link(c.github+'/voice-command-api#demo','Source and demo')}</article>
  <article id="trackflow"><h3>TrackFlow</h3><p>A bilingual logistics site with a 12-field inquiry form. I wrote 20 Playwright tests for validation, language switching, keyboard use and responsive layouts.</p></article>
  <article id="open-floor"><h3>Open Floor</h3><p>A responsive dashboard for creator sales, commissions and engagement. The data is fictional so visitors can explore performance measures safely.</p>${link(c.github+'/open-floor-tailwind-dashboard','Dashboard source')}</article></div></section>
- <a class="next" href="/#contact"><span class="small">Get in touch</span><span>Let’s talk ${arrow}</span></a>`
+ <a class="next" href="${emailHref}"><span class="small">Get in touch</span><span>Email me ${arrow}</span></a>`
 }
 const number = n=>n.toLocaleString('en-US')
 function making(r){

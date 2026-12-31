@@ -87,13 +87,21 @@ check('Only the ring rotates slowly and the spread follows the recording across 
   assert.ok(rotation > 0 && rotation < 45, 'a small turn in one second')
   assert.equal(ring.style.transform, '')
   assert.equal(ring.querySelector('img').style.transform, '')
-  at(65)
+  at(8)
   const mid = [angle(), reach()]
   tick(90)
   assert.deepEqual([angle(), reach()], mid, 'a stalled recording holds the scene')
+  assert.ok(start >= 0 && start < mid[1] && mid[1] > .25 && mid[1] < .5)
+  at(12.8)
+  const before = reach()
+  at(14.3)
+  assert.ok(before > mid[1] && reach() - before > .22, 'first bass drop pushes the wave out')
+  assert.ok(reach() < 1)
+  at(18)
+  assert.equal(reach(), 1, 'full spread by the end of the intro')
   at(175)
-  assert.ok(start >= 0 && start < mid[1] && mid[1] < reach() && reach() <= 1)
-  at(65)
+  assert.equal(reach(), 1, 'later verses keep the whole scene reactive')
+  at(8)
   assert.deepEqual([angle(), reach()], mid, 'a backward seek restores the same scene')
   toggle()
   assertQuiet(ring)
@@ -126,9 +134,9 @@ check('Music continues to spread across the Work face while the portrait is hidd
 })
 
 check('A bass hit travels from the portrait to distant contours before fading', t => {
-  const fps = 30, bands = 16, frames = fps * 10, stride = bands + 2
+  const fps = 30, bands = 16, frames = fps * 24, stride = bands + 2
   const bytes = Buffer.alloc(frames * stride)
-  bytes[7 * fps * stride + bands + 1] = 255
+  bytes[20 * fps * stride + bands + 1] = 255
   const { ring, toggle, at } = portrait(t, false, {
     fps, bands, frames, data: bytes.toString('base64')
   })
@@ -156,9 +164,9 @@ check('A bass hit travels from the portrait to distant contours before fading', 
   print.getContext = () => ({ clearRect() {}, drawImage(source) { assert.equal(source, sheet); copies++ } })
   toggle()
   const strongest = seconds => { at(seconds); return widths.indexOf(Math.max(...widths)) }
-  const near = strongest(7.1), far = strongest(7.7)
+  const near = strongest(20.1), far = strongest(20.7)
   assert.ok(near >= 0 && near < 10 && far > near + 20)
-  assert.equal(strongest(7.1), near)
+  assert.equal(strongest(20.1), near)
   assert.ok(copies >= 3)
   toggle()
 })

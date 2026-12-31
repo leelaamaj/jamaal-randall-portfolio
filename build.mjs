@@ -3,7 +3,6 @@ import {gzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import {page,route} from './src/pages.mjs'
 import {titles,contacts} from './src/projects.ts'
-import {vcard} from './src/contact.mjs'
 const root='https://jamaalrandall.com'
 const out=(name,text)=>write('dist/'+name,text)
 const gz=buf=>gzipSync(buf,{level:9}).length
@@ -11,7 +10,6 @@ rmSync('dist',{recursive:true,force:true})
 // Publish only the approved JAZZMAN MP3. Keep all other audio out of the site.
 cpSync('static','dist',{recursive:true,filter:file=>!/[.](mp3|wav|wave|aac|aiff?|flac|m4a|ogg|opus)$/i.test(file)})
 cpSync('static/media/jazzman.mp3','dist/media/jazzman.mp3')
-out('Jamaal-Randall.vcf',vcard)
 const paths=Object.keys(titles)
 for(const id of paths.filter(k=>k!=='build')){
  mkdirSync('dist'+route(id),{recursive:true})

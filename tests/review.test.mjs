@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
-import { titles } from '../src/projects.ts'
+import { contacts, titles } from '../src/projects.ts'
 
 const require = createRequire(import.meta.url)
 let jsdom
@@ -14,7 +14,7 @@ try {
 }
 const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8')
 
-test('Standalone review navigates all pages, runs demos and never sends a message', {
+test('Standalone review navigates all pages, runs demos and keeps email directly accessible', {
   skip: !jsdom && 'Optional jsdom unavailable', timeout: 15000
 }, async t => {
   const { JSDOM, VirtualConsole } = require(jsdom)
@@ -35,8 +35,8 @@ test('Standalone review navigates all pages, runs demos and never sends a messag
     return el
   }
   const click = selector => $(selector).click()
-  const block = () => { errors.push('Unexpected network or form request') }
-  w.fetch = w.XMLHttpRequest.prototype.send = w.HTMLFormElement.prototype.submit = block
+  const block = () => { errors.push('Unexpected network request') }
+  w.fetch = w.XMLHttpRequest.prototype.send = block
   w.navigator.sendBeacon = block
   w.scrollTo = w.HTMLElement.prototype.scrollIntoView = () => {}
   w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
@@ -68,18 +68,26 @@ test('Standalone review navigates all pages, runs demos and never sends a messag
     assert.equal(d.title, titles[page])
     assert.equal(d.querySelectorAll('main').length, 1)
     if (page === 'home') {
-      const expected = w.location.hash.split('/')[1] || 'identity'
-      const section = $('#' + (expected === 'main' ? 'identity' : expected))
+      const anchor = w.location.hash.split('/')[1] || 'identity'
+      const section = $('#' + (['main', 'contact', 'offers'].includes(anchor) ? 'identity' : anchor))
       assert.equal(section.closest('[hidden]'), null, 'Card must remain visible after a project')
       assert.equal($('.mini').closest('[hidden]'), null, 'Player must still be reachable')
+      const email = $('.card-top a.mail')
+      assert.equal(email.closest('[hidden]'), null)
+      assert.equal(email.href, 'mailto:' + contacts.email)
+      assert.equal(email.textContent.trim(), contacts.email)
+      assert.equal(d.querySelectorAll('a[href^="mailto:"]').length, 1)
+    } else {
+      assert.equal($('.contact-link').href, 'mailto:' + contacts.email)
     }
     for (const el of d.querySelectorAll('img, video[src], a[download]')) {
       assert.ok((el.src || el.href).startsWith('data:'), 'Assets must be embedded on ' + page)
     }
   }
-  async function visit(destination) {
+  async function visit(destination, bookmark = false) {
     const changed = new Promise(resolve => w.addEventListener('hashchange', resolve, { once: true }))
-    click('a[href="#' + destination + '"]')
+    if (bookmark) w.location.hash = destination
+    else click('a[href="#' + destination + '"]')
     await changed
     assert.equal(w.location.hash, '#' + destination)
     check(destination.split('/')[0])
@@ -158,16 +166,10 @@ test('Standalone review navigates all pages, runs demos and never sends a messag
   assert.ok($('#song').open)
   click('[data-close]')
 
-  const form = $('#inquiry')
-  const { name, email, interest, message } = form.elements
-  name.value = 'Review Visitor'
-  email.value = 'preview@example.test'
-  interest.selectedIndex = 1
-  message.value = 'This message must stay offline.'
-  assert.ok(form.checkValidity())
-  const event = new w.Event('submit', { bubbles: true, cancelable: true })
-  form.dispatchEvent(event)
-  assert.ok(event.defaultPrevented)
-  assert.match($('#status').textContent, /not sent/i)
-  assert.equal(message.value, 'This message must stay offline.')
+  await visit('home/work')
+  await visit('ora')
+  for (const hash of ['home/contact', 'home/offers']) {
+    await visit(hash, true)
+    assert.equal(d.activeElement, $('a.mail'))
+  }
 })

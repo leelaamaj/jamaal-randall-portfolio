@@ -158,14 +158,20 @@ if (import.meta.main) {
     assert.equal(w.document.activeElement, $('.view-work'))
     assert.equal(all('iframe, audio, script[data-soundcloud]').length, 0)
   })
-  check('Legacy experience and offers bookmarks reveal the corresponding card face', async t => {
+  check('Legacy bookmarks focus About or the email on the front of the card', async t => {
     const controls = player(t)
     const { w, $ } = controls
-    for (const [hash, face] of [['#experience', 'about'], ['#offers', 'contact']]) {
+    for (const [hash, face, target] of [
+      ['#experience', 'about', '#about'],
+      ['#offers', 'identity', 'a.mail'],
+      ['#work', 'work', '#work'],
+      ['#contact', 'identity', 'a.mail']
+    ]) {
       await navigate(w, () => { w.location.hash = hash }, hash)
       expectFace(controls, face)
-      assert.equal($(hash).closest('[hidden]'), null)
-      assert.equal(w.document.activeElement, $('#' + face))
+      if (hash === '#experience') assert.equal($(hash).closest('[hidden]'), null)
+      assert.equal($(target).closest('[hidden]'), null)
+      assert.equal(w.document.activeElement, $(target))
     }
   })
   for (const route of ['/', '/jazzman/']) {
