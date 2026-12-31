@@ -1,6 +1,6 @@
 @font-face{font-family:Display;src:url(/fonts/Display.ttf) format("truetype");font-style:normal;font-weight:400;font-display:swap}
 :root{
- --blue:#1727f5;--paper:#fbf8f4;--ink:#121212;--muted:#575553;--edge:#c8c4be;--stone:#edeae5;
+ --blue:#1727f5;--paper:#fff;--ink:#121212;--muted:#575553;--edge:#c8c4be;--stone:#edeae5;
  --display:Display,Georgia,"Times New Roman",serif;--sans:"Helvetica Neue",Helvetica,Arial,sans-serif;
  --space:clamp(36px,5vw,80px);--gutter:clamp(18px,4.4vw,80px);--rule:1.4px solid var(--ink);
  color:var(--ink);background:var(--paper);font:400 clamp(16px,1.25vw,20px)/1.52 var(--sans);-webkit-font-smoothing:antialiased
@@ -388,14 +388,24 @@ html:not(.js) .player-row{display:none}
   min-height:100vh; min-height:100svh; padding:4.5svh 0;
   display:grid; place-items:center;
 }
+.card-hitbox {
+  width:min(91vw,1170px); width:min(91vw,1170px,max(740px,143svh));
+}
 .paper {
   container-type:inline-size;
   --line:1px solid #2823174a;
-  width:min(91vw,1170px); width:min(91vw,1170px,max(740px,143svh));
   border-radius:clamp(15px,1.8vw,26px);
   background:var(--paper);
   box-shadow:0 2px 3px #2b1d1329,0 10px 13px -4px #31241921,0 32px 44px -16px #2e1e1745,inset 0 2px 1px #fffc,inset 0 -2px 2px #84644826;
   position:relative; isolation:isolate;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .paper { transition:transform .42s cubic-bezier(.19,.74,.25,1),box-shadow .36s ease-out }
+  .paper.tilting {
+    transform:perspective(1500px) translateY(-4px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+    box-shadow:0 4px 6px #2b1d131f,0 15px 20px -5px #31241926,0 43px 56px -17px #2e1e1752,inset 0 2px 1px #fffc,inset 0 -2px 2px #84644826;
+    transition-duration:.105s,.18s;
+  }
 }
 .paper:before,.desk:before {
   content:""; position:absolute; inset:0; border-radius:inherit;
@@ -461,7 +471,7 @@ section[data-face]:focus { outline:none }
 .grooves { display:block; width:100%; height:100%; position:absolute; inset:0; transition:transform .85s cubic-bezier(.2,.6,.26,1) }
 .portrait-ring img {
   width:56%; border-radius:50%; height:auto; aspect-ratio:1; object-fit:cover; position:relative;
-  box-shadow:0 0 0 .32cqw var(--paper); filter:grayscale(1) contrast(1.06); transition:filter .6s;
+  box-shadow:0 0 0 .32cqw var(--paper); transition:filter .6s;
 }
 .portrait-ring span {
   display:inline-flex; gap:.38em; align-items:center; position:absolute; bottom:27%; background:var(--paper);
@@ -546,7 +556,7 @@ html:not(.js) .faces>section+section { border-top:var(--line); padding:3em 0 }
 .paper .address { margin-top:1em; font-size:max(16px,1.8cqw) }
 .paper .address:hover { color:var(--blue) }
 @media(max-width:895px){
-  .paper { width:94vw }
+  .card-hitbox { width:94vw }
   .card-base { gap:3.5cqw }
   .profiles { gap:2.25cqw }
   .mini [data-play] { margin-left:.4cqw }
@@ -556,7 +566,8 @@ html:not(.js) .faces>section+section { border-top:var(--line); padding:3em 0 }
 }
 @media(max-width:700px){
   .desk { padding:18px 0 }
-  .paper { width:min(calc(100vw - 28px),460px); border-radius:20px }
+  .card-hitbox { width:min(calc(100vw - 28px),460px) }
+  .paper { border-radius:20px }
   .paper .save svg { background:transparent }
   .card-top { height:auto; align-items:center; margin:0 6cqw; padding-top:4cqw; font-size:15px }
   .jr { width:12cqw; transform:none }
@@ -597,7 +608,7 @@ html:not(.js) .faces>section+section { border-top:var(--line); padding:3em 0 }
   .paper .address { margin:0 }
 }
 @media(max-width:370px){
-  .paper { width:calc(100vw - 16px) }
+  .card-hitbox { width:calc(100vw - 16px) }
   .card-top,.faces,.card-base { margin-inline:5cqw }
   .paper .go-home,.paper .save,.profiles { font-size:14px }
   .mini .player-row { gap:1.7cqw }

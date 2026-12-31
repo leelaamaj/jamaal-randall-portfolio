@@ -29,7 +29,6 @@ function miniPlayer({playButton, wave, sleeve, platforms, feedback}) {
       <span class="clock"><span id="elapsed">0:00</span><span class="duration">3:12</span></span>
     </div>
     <div class="stream">${feedback}</div>
-    <button type="button" class="quick-pause" hidden>Pause JAZZMAN</button>
   </div>`
 }
 
@@ -77,7 +76,7 @@ function about() {
 }
 
 export function card(parts) {
-  return `<div class="paper">
+  return `<div class="card-hitbox"><div class="paper">
     <header class="card-top">
       <span class="brand-ink">${mark}</span>
       <a class="go-home" href="/#main">${back} Back to card</a>
@@ -114,5 +113,7 @@ export function card(parts) {
         <a href="${c.github}" target="_blank" rel="noopener">GitHub ${up}</a>
       </div>
     </div>
-  </div>${parts.song}`
+  </div></div>
+  <button type="button" class="quick-pause" hidden>Pause JAZZMAN</button>
+  ${parts.song}`
 }

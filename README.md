@@ -4,6 +4,7 @@ This branch presents Jamaal’s portfolio as a digital business card. It starts 
 
 ## Explore the card
 
+- **Hover** lifts the card as soon as the mouse enters. It follows the pointer up to 4° and settles on exit. Touch and reduced motion keep it still. Set `data-tilt` on `.paper` to change the angle in degrees or use `0` to turn it off.
 - **View work** opens a short list of O.R.A., JAZZMAN, Isla and SnackCheck. Each entry opens the full project. **All work** returns to the list.
 - **Portrait** opens a short biography and experience. **Back to card** or Escape brings back the front. Direct links to `/#work`, `/#about`, `/#contact`, `/#experience` and `/#offers` still work.
 - **Save contact** downloads a vCard with public professional details. **Email me** opens the default email app. The form is under About, then Contact. It submits only on the production domain.

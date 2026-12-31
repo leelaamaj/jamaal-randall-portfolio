@@ -39,8 +39,48 @@
   svg.replaceChildren(path(spokes,1,.76),path(lines,1.12,.96))
  }
 
+ function cardHover(card){
+  // Measure the stationary wrapper so the moving edges never chase the pointer.
+  const area=card.closest('.card-hitbox')
+  const motion=matchMedia('(prefers-reduced-motion: reduce)')
+  const controller=new AbortController()
+  const options={signal:controller.signal}
+  const reset=()=>{
+   card.classList.remove('tilting')
+   card.style.removeProperty('--tilt-x')
+   card.style.removeProperty('--tilt-y')
+  }
+  const clamp=n=>Math.max(-1,Math.min(1,n))
+  const follow=e=>{
+   const tilt=Number(card.dataset.tilt??4)
+   if(e.pointerType!=='mouse'||motion.matches||!tilt||$('#song')?.open){reset();return}
+   if(e.buttons)return
+   const {left,top,width,height}=area.getBoundingClientRect()
+   if(!width||!height)return
+   const x=clamp(2*(e.clientX-left)/width-1)
+   const y=clamp(2*(e.clientY-top)/height-1)
+   card.style.setProperty('--tilt-x',(y*tilt*.8).toFixed(2)+'deg')
+   card.style.setProperty('--tilt-y',(-x*tilt).toFixed(2)+'deg')
+   card.classList.add('tilting')
+  }
+  area.addEventListener('pointerenter',follow,options)
+  area.addEventListener('pointermove',follow,options)
+  area.addEventListener('pointerleave',reset,options)
+  area.addEventListener('pointercancel',reset,options)
+  area.addEventListener('click',()=>{if($('#song')?.open)reset()},options)
+  window.addEventListener('blur',reset,options)
+  document.addEventListener('visibilitychange',reset,options)
+  motion.addEventListener('change',reset)
+  return ()=>{
+   controller.abort()
+   motion.removeEventListener('change',reset)
+   reset()
+  }
+ }
+
  function cardNavigation(){
   const card=$('.paper'),faces=all('.faces > section[data-face]'),options=$('.services')
+  const releaseHover=cardHover(card)
   const front=$('#identity'),home=$('.go-home')
   const aliases={experience:'about',offers:'contact'}
   const summary=options.querySelector('summary')
@@ -73,6 +113,7 @@
   document.addEventListener('focusin',outside)
   document.addEventListener('keydown',escape)
   detach=()=>{
+   releaseHover()
    window.removeEventListener('hashchange',show)
    document.removeEventListener('click',outside)
    document.removeEventListener('focusin',outside)
