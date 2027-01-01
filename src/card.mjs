@@ -18,7 +18,10 @@ function miniPlayer({playButton, wave, sleeve, platforms, feedback}) {
       <button class="artwork" data-record type="button" title="See the song" aria-label="See the JAZZMAN visualizer" aria-haspopup="dialog">${sleeve}</button>
       <details class="services">
         <summary title="Choose a music service" aria-label="JAZZMAN by Lee Wolfé, listening options">JAZZMAN<span>Lee Wolfé</span></summary>
-        <div class="service-options"><a href="/jazzman/">Inside the record ${up}</a>${platforms}</div>
+        <div class="service-options">
+          <audio class="mobile-audio" controls playsinline preload="none" aria-label="Play JAZZMAN by Lee Wolfé" src="/media/jazzman.mp3"></audio>
+          <a href="/jazzman/">Inside the record ${up}</a>${platforms}
+        </div>
       </details>
       ${playButton}
       <div class="wave">

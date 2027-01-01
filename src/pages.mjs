@@ -55,7 +55,11 @@ const wave = groups.map((power,i)=>{
  return 'M'+(i*4+2)+' '+(18-height/2)+'v'+height
 }).join('')
 const playButton = `<button type="button" data-play aria-label="Play JAZZMAN by Lee Wolfé">
- <span class="play-icon" aria-hidden="true"></span>
+ <span class="play-icon" aria-hidden="true"><svg class="mobile-transport" viewBox="0 0 24 24" fill="currentColor" focusable="false">
+  <path class="start" d="M7 4.7q0-1.6 1.4-.8l12 7.3q1.2.8 0 1.6l-12 7.3q-1.4.8-1.4-.8Z"/>
+  <path class="pause" d="M5 4h5v16H5zm9 0h5v16h-5z"/>
+  <rect class="cancel" x="5" y="5" width="14" height="14" rx="2"/>
+ </svg></span>
  <span class="track-name"><span><span data-action>Play</span> JAZZMAN</span><span class="byline">Lee Wolfé</span></span>
 </button>`
 const feedback = `<p class="player-error" role="status" data-player-error hidden></p><div data-widget></div>`

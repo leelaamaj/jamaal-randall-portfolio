@@ -60,7 +60,15 @@ test('Standalone review navigates all pages, runs demos and keeps email directly
   const source = read('review.mjs').split('<script>').at(-1).split('</script>')[0]
   assert.equal(router, source.replace('${JSON.stringify(titles)}', JSON.stringify(titles)))
   assert.equal(client, read('dist/client.js'))
+  const fallback = d.querySelector('audio.mobile-audio')
+  assert.ok(fallback.closest('.mini .services'))
+  assert.ok(fallback.controls && !fallback.autoplay && fallback.preload === 'none')
+  const embedded = fallback.getAttribute('src')
+  assert.ok(embedded.startsWith('data:audio/mpeg;base64,'))
+  assert.equal(w.portfolioMedia['/media/jazzman.mp3'],undefined)
   w.eval(client)
+  assert.equal(d.querySelector('.mobile-audio'),null)
+  assert.ok(w.portfolioMedia['/media/jazzman.mp3']===embedded)
   w.eval(router)
 
   function check(page) {

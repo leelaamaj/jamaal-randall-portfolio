@@ -12,7 +12,7 @@ const url=f=>{
  return 'data:'+type+';base64,'+readFileSync('dist'+f).toString('base64')
 }
 const data=Object.fromEntries(readdirSync('dist/media').filter(f=>/^(0[135]-|angle-|reel-|tug-|ORA_)/.test(f)).map(f=>['/media/'+f,url('/media/'+f)]))
-data['/media/jazzman.mp3']=url('/media/jazzman.mp3')
+// The home audio element's src is inlined below and reused on all routes.
 const routes=Object.keys(titles)
 function body(id){
  const file=read(route(id)+'index.html')

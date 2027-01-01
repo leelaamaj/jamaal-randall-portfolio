@@ -311,6 +311,7 @@ html:not(.js) .film{background:var(--stone) url(/media/ora-poster.webp) center /
  *,*::before,*::after{animation:none!important;transition:none!important}
 }
 /* The whole track and the record study use the same player. */
+.mobile-transport,.mobile-audio { display:none }
 .player{width:100%;min-width:0}
 .jazzman .player{margin-top:1.55em}
 .player-row{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto auto;gap:clamp(12px,1.4vw,24px)}
@@ -427,12 +428,13 @@ html:not(.js) .player-row{display:none}
   .case.jazzman.resonating .sound-field { opacity:.12 }
   .resonating .grooves [data-orbit] { opacity:1 }
   .resonating .grooves { will-change:transform; transform-origin:center }
-  .resonating .card-base:before {
+  .resonating .card-base:before,.resonating .profiles:before {
     content:""; position:absolute; inset:-1px 0 auto; height:1px;
     background:linear-gradient(90deg,transparent,var(--blue) 18%,var(--blue) 84%,transparent);
     opacity:calc(.58 * var(--reach) + .4 * var(--beat));
     transform:scaleX(min(1, var(--reach) * 1.55)); transform-origin:var(--source-x,50%) center;
   }
+  .resonating .profiles:before { display:none }
   .resonating .brand-ink {
     scale:calc(1 + .065 * var(--echo));
     filter:drop-shadow(0 0 calc(var(--echo) * 12px) color-mix(in srgb,var(--blue) 54%,transparent));
@@ -614,15 +616,32 @@ html:not(.js) .faces>section+section { border-top:var(--line); padding:3em 0 }
 @media(max-width:700px){
   .desk { padding:18px 0 }
   .card-hitbox { width:min(calc(100vw - 28px),460px) }
-  .paper { border-radius:20px }
-  .card-top { min-height:0; align-items:center; margin:0 6cqw; padding-top:4cqw; font-size:15px }
-  .jr { width:12cqw; transform:none }
-  .paper .go-home,.paper .mail { margin:0 }
-  .faces { margin:0 6cqw }
+  /* One player and one audio timeline. On phones it shares the first row with JR. */
+  .paper {
+    --inset:6cqw; --top-pad:4.5cqw;
+    display:grid; grid-template-columns:auto minmax(0,1fr);
+    grid-template-areas:"logo player" "face face" "email email" "profiles profiles";
+    border-radius:20px; reading-flow:grid-rows;
+  }
+  .card-top,.card-base { display:contents; pointer-events:auto }
+  .card-top { font-size:15px }
+  .paper .brand-ink,.paper .go-home {
+    grid-area:logo; align-self:center; margin:var(--top-pad) 0 0 var(--inset);
+    width:clamp(38px,11.5cqw,50px); justify-content:center;
+  }
+  .paper .go-home { justify-content:start; min-width:44px }
+  .paper .go-home span { display:none }
+  .paper .go-home svg { width:25px; height:25px }
+  .jr { width:100%; transform:none }
+  .paper .mail {
+    grid-area:email; margin:0 var(--inset) 2.3cqw; justify-self:center;
+    font-size:clamp(15px,4.25cqw,18px); color:var(--blue);
+  }
+  .faces { grid-area:face; margin:0 var(--inset) }
   .paper section[data-face],.paper #identity {
     grid-template-columns:minmax(0,1fr); gap:18px; min-height:0; padding:6cqw 0;
   }
-  .paper #identity { gap:2.1cqw; text-align:center; padding:0 0 7.2cqw }
+  .paper #identity { gap:1.7cqw; text-align:center; padding:2cqw 0 1.1cqw }
   .who { width:100%; padding:0 }
   .who h1 { font-size:13.45cqw; margin:0; letter-spacing:-.06em }
   .who .job { font-size:5.6cqw; margin-top:2cqw }
@@ -632,17 +651,61 @@ html:not(.js) .faces>section+section { border-top:var(--line); padding:3em 0 }
   .card-actions { justify-content:center; gap:8cqw; margin-top:4.4cqw }
   .card-actions a { font-size:clamp(16px,4.65cqw,20px); min-height:46px }
   .paper .view-work { padding:.68em 1.08em; min-height:46px }
-  .card-base { display:flex; flex-direction:column; margin:0 6cqw; padding:4.8cqw 0 3cqw; gap:3.5cqw }
-  .mini .player-row { grid-template-columns:14cqw auto auto minmax(0,1fr) auto; gap:2.5cqw }
-  .mini .wave svg { height:7cqw; stroke-width:2.6; stroke-linecap:butt }
-  .mini .wave:after { height:7cqw }
-  .mini [data-play] { margin:0 0 0 .7cqw; width:44px }
-  .mini .play-icon { width:39px }
-  .mini .clock { font-size:13px; display:block }
+  .mini {
+    grid-area:player; position:relative; z-index:3; width:auto;
+    margin:var(--top-pad) var(--inset) 0 4.4cqw;
+  }
+  .mini .player-row {
+    grid-template-columns:46px auto minmax(0,1fr) clamp(44px,12.15cqw,52px);
+    gap:2.5cqw; reading-flow:grid-rows;
+  }
+  .mini [data-play] {
+    grid-area:1/1; margin:0; width:46px; height:46px; padding:0;
+    -webkit-appearance:none; appearance:none; touch-action:manipulation;
+  }
+  .mini .play-icon { flex:none; width:44px; height:44px; background:var(--blue); color:white }
+  .mini .play-icon:after { display:none }
+  .mini .mobile-transport { display:block; width:24px; height:24px }
+  .mobile-transport :is(.pause,.cancel),.mini :is(.playing,[aria-busy]) .start { display:none }
+  .mini .playing:not([aria-busy]) .pause,.mini [aria-busy] .cancel { display:block }
+  .mini .services { grid-area:1/2 }
+  .mini .wave,.mini .clock { grid-area:1/3 }
+  .mini .artwork { grid-area:1/4; min-height:44px }
+  .mini .sleeve { border-radius:13% }
+  .mini .wave svg { height:7cqw; stroke-width:3; stroke-linecap:butt }
+  .mini.started .wave svg,.mini.started .wave:after { top:33%; height:5.7cqw }
+  .mini .clock {
+    display:none; justify-self:center; align-self:end; width:auto;
+    font-size:12px; line-height:15px; pointer-events:none;
+  }
+  .mini.started .clock { display:block }
   .services>summary { font-size:max(14px,3.9cqw) }
   .services>summary span { font-size:.93em }
-  .service-options { bottom:94%; padding:10px 17px }
-  .profiles { width:100%; justify-content:space-between; font-size:clamp(14px,4.17cqw,18px); padding-top:2cqw; border-top:var(--line) }
+  .service-options {
+    inset:calc(100% + 6px) 0 auto auto; width:min(380px,88cqw); padding:10px 17px;
+  }
+  /* Restricted previews can block native media too. Let the same tap
+     reach the recording and the existing listening links without JS. */
+  html:not(.js) .mini .services>summary { position:relative; padding-left:calc(46px + 2.5cqw) }
+  html:not(.js) .mini .services>summary:before,
+  html:not(.js) .mini .services>summary:after {
+    content:""; position:absolute; left:1px; top:50%; transform:translateY(-50%);
+    width:44px; height:44px; background:var(--blue); border-radius:50%;
+  }
+  html:not(.js) .mini .services>summary:after {
+    background:white; clip-path:polygon(39% 31%,70% 50%,39% 69%);
+  }
+  html:not(.js) .mobile-audio { display:block; width:100%; min-width:0; margin:6px 0 }
+  html:not(.js) .mini .service-options>a { display:none }
+  html:not(.js) .faces { display:contents }
+  html:not(.js) .paper #identity { grid-area:face }
+  html:not(.js) .faces>section { grid-column:1/-1; margin-inline:var(--inset) }
+  .profiles {
+    grid-area:profiles; position:relative; margin:0 var(--inset); justify-content:space-between;
+    font-size:clamp(14px,4.17cqw,18px); padding:2cqw 0 3cqw; border-top:var(--line);
+  }
+  .resonating .card-base:before { display:none }
+  .resonating .profiles:before { display:block }
   .profiles a { gap:.23em }
   .face-intro h2 { font-size:10.5cqw }
   .face-intro p { margin-top:.65em; font-size:16px }
@@ -655,21 +718,21 @@ html:not(.js) .faces>section+section { border-top:var(--line); padding:3em 0 }
 }
 @media(max-width:370px){
   .card-hitbox { width:calc(100vw - 16px) }
-  .card-top,.faces,.card-base { margin-inline:5cqw }
-  .paper .go-home,.paper .mail,.profiles { font-size:14px }
-  .mini .player-row { gap:1.7cqw }
-  .mini [data-play] { margin:0 }
-  .mini .play-icon { width:35px }
+  .paper { --inset:5cqw }
+  .profiles { font-size:14px }
+  .mini { margin-left:3.25cqw }
+  .mini .player-row { gap:1.85cqw }
   .card-actions { gap:6cqw }
   .selection a { grid-template-columns:14cqw 1fr auto }
   .selection small { font-size:13px }
 }
 @media(max-height:710px) and (max-width:700px){
   .desk { padding:9px 0 }
-  .card-top { padding-top:2cqw }
+  .paper { --top-pad:2.5cqw }
   .portrait-ring { width:min(58%,23svh); min-width:126px }
   .who .intro { margin-top:2.7cqw }
-  .paper #identity { gap:1cqw; padding-bottom:5cqw }
+  .paper #identity { gap:1cqw; padding-block:0 }
   .card-actions { margin-top:3.5cqw }
-  .card-base { gap:2.4cqw; padding:3.5cqw 0 1.5cqw }
+  .paper .mail { margin-bottom:1cqw }
+  .profiles { padding:1cqw 0 1.5cqw }
 }

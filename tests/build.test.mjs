@@ -74,9 +74,18 @@ test('Only the approved JAZZMAN MP3 ships and seeking serves the exact requested
  assert.equal(past.status,416)
  assert.equal(past.headers['Content-Range'],'bytes */'+n)
 })
-test('Hosted pages keep audio and streaming widgets off the initial load',()=>{
- for(const html of paths.map(content)){
-  assert.doesNotMatch(html,/<audio[ >]|data:audio|[.](?:mp3|wav|m4a)\b|<iframe[ >]/i)
+test('Mobile has a native Play fallback without autoplay, preload or streaming embeds',()=>{
+ for(const path of paths){
+  const html=content(path)
+  const controls=html.match(/<audio\b[^>]*>/g)||[]
+  assert.equal(controls.length,path==='/'?1:0)
+  if(path==='/'){
+   assert.match(controls[0],/class="mobile-audio" controls playsinline preload="none"/)
+   assert.match(controls[0],/src="\/media\/jazzman\.mp3"/)
+   assert.doesNotMatch(controls[0],/autoplay/i)
+   assert.ok(html.split('<details class="services">')[1].split('</details>')[0].includes(controls[0]))
+  }
+  assert.doesNotMatch(html.replace(/<audio\b[^>]*>/g,''),/<audio[ >]|data:audio|[.](?:mp3|wav|m4a)\b|<iframe[ >]/i)
  }
  for(const path of ['/','/jazzman/']){
   const html=content(path)

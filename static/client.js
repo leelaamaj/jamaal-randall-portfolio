@@ -870,6 +870,13 @@
  }
  function init(){
   detach()
+  // The script-free mobile control carries the single copy of the song
+  // in portable previews. Hand it to the normal click-to-play path.
+  const fallback=$('.mobile-audio')
+  if(fallback){
+   if(window.portfolioReview)window.portfolioMedia['/media/jazzman.mp3']=fallback.getAttribute('src')
+   fallback.remove()
+  }
   document.documentElement.classList.add('js')
   navigation()
   if($('#song'))song()
