@@ -6,7 +6,7 @@ import { check, read } from './audio.test.mjs'
 
 const require = createRequire(import.meta.url)
 
-function recording(t, route = '/') {
+function recording(t, route = '/', phone = false) {
   const { JSDOM, VirtualConsole } = require(process.env.JSDOM_PATH || 'jsdom')
   const errors = [], starts = []
   const { window: w } = new JSDOM(read(route.slice(1) + 'index.html'), {
@@ -14,7 +14,9 @@ function recording(t, route = '/') {
     virtualConsole: new VirtualConsole().on('jsdomError', e => errors.push(e.message))
   })
   t.after(() => { w.close(); assert.deepEqual(errors, []) })
-  w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
+  const phoneQuery = Object.assign(new w.EventTarget(), { matches: phone })
+  w.matchMedia = query => query === '(max-width: 700px)' ? phoneQuery :
+    { matches: false, addEventListener() {}, removeEventListener() {} }
   w.fetch = w.XMLHttpRequest.prototype.send = () => errors.push('Unexpected network request')
   w.HTMLDialogElement.prototype.showModal = function () { this.open = true }
   w.HTMLDialogElement.prototype.close = function () {
@@ -24,11 +26,10 @@ function recording(t, route = '/') {
   const $ = selector => w.document.querySelector(selector)
   const noStream = () => assert.equal($('iframe,script[data-soundcloud],script[src*="soundcloud.com"]'), null)
   const labels = action => {
-    for (const scope of ['.player', '#song']) {
-      assert.equal($(scope + ' [data-action]').textContent, action)
-    }
+    assert.equal($(phoneQuery.matches ? '.signature [data-action]' : '.player [data-action]').textContent, action)
+    assert.equal($('#song [data-action]').textContent, action)
   }
-  const toggle = () => $('.player [data-play]').click()
+  const toggle = () => $(phoneQuery.matches ? '.signature [data-play]' : '.player [data-play]').click()
 
   // Leave play() unresolved until the test supplies an actual media event.
   const proto = w.HTMLMediaElement.prototype
@@ -61,8 +62,38 @@ function recording(t, route = '/') {
   noStream()
   labels('Play')
   assert.equal(starts.length, 0)
-  return { w, $, toggle, labels, starts, noStream }
+  return { w, $, toggle, labels, starts, noStream, phoneQuery }
 }
+
+check('The period and desktop player share the same button and recording across resizes', t => {
+  const { w, $, toggle, labels, starts, noStream, phoneQuery } = recording(t, '/', true)
+  const dot = $('.signature [data-play]')
+  assert.equal(dot.previousElementSibling, $('#name'))
+  assert.equal($('.mini [data-play]'), null)
+  assert.equal($('.dot-options'), null)
+  assert.equal($('.card-top .mail').getAttribute('href'), 'mailto:leealday@gmail.com')
+  dot.focus()
+  toggle()
+  labels('Cancel')
+  const { track, playing } = starts[0]
+  playing()
+  labels('Pause')
+  assert.equal(track.src, 'https://example.test/media/jazzman.mp3')
+  assert.ok($('.portrait-ring').classList.contains('turning'))
+  for (const phone of [false, true]) {
+    phoneQuery.matches = phone
+    phoneQuery.dispatchEvent(new w.Event('change'))
+    assert.equal($(phone ? '.signature [data-play]' : '.mini [data-play]'), dot)
+    assert.equal(w.document.activeElement, dot)
+    assert.equal(starts.length, 1)
+    assert.equal(track.paused, false)
+    labels('Pause')
+  }
+  toggle()
+  labels('Play')
+  assert.equal(track.paused, true)
+  noStream()
+})
 
 for (const route of ['/', '/jazzman/']) {
   check('Play starts the recording in the click handler and shares one timeline on ' + route, t => {

@@ -18,10 +18,7 @@ function miniPlayer({playButton, wave, sleeve, platforms, feedback}) {
       <button class="artwork" data-record type="button" title="See the song" aria-label="See the JAZZMAN visualizer" aria-haspopup="dialog">${sleeve}</button>
       <details class="services">
         <summary title="Choose a music service" aria-label="JAZZMAN by Lee Wolfé, listening options">JAZZMAN<span>Lee Wolfé</span></summary>
-        <div class="service-options">
-          <audio class="mobile-audio" controls playsinline preload="none" aria-label="Play JAZZMAN by Lee Wolfé" src="/media/jazzman.mp3"></audio>
-          <a href="/jazzman/">Inside the record ${up}</a>${platforms}
-        </div>
+        <div class="service-options"><a href="/jazzman/">Inside the record ${up}</a>${platforms}</div>
       </details>
       ${playButton}
       <div class="wave">
@@ -105,7 +102,16 @@ export function card(parts) {
     <div class="faces">
       <section data-face id="identity" aria-labelledby="name">
         <div class="who">
-          <h1 id="name">Jamaal Randall<span>.</span></h1>
+          <div class="signature">
+            <h1 id="name">Jamaal Randall<span>.</span></h1>
+            <details class="dot-options">
+              <summary aria-label="Music and listening options"><span class="play-icon" aria-hidden="true"></span></summary>
+              <div class="service-options">
+                <audio class="mobile-audio" controls playsinline preload="none" aria-label="Play JAZZMAN by Lee Wolfé" src="/media/jazzman.mp3"></audio>
+                ${parts.platforms}
+              </div>
+            </details>
+          </div>
           <p class="job">AI Creative Technologist</p>
           <p class="city">${pin}Los Angeles, CA</p>
           <p class="intro">I build AI tools, interactive experiences and automated workflows for creative teams.</p>

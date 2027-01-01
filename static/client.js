@@ -721,6 +721,21 @@
    }
   }
   buttons.forEach(button=>button.onclick=toggle)
+  // Move the actual button so its focus, playback state and visibility
+  // observer all follow the same control across layout changes.
+  const mobile=mini && matchMedia('(max-width: 700px)')
+  function placeControl(){
+   const button=buttons[0],focused=button===document.activeElement
+   if(mobile.matches){
+    $('.signature').append(button)
+    $('.services').open=false
+   }else wave.before(button)
+   if(focused)button.focus({preventScroll:true})
+  }
+  if(mobile){
+   placeControl()
+   mobile.addEventListener('change',placeControl)
+  }
   quick.onclick=()=>{
    pause()
    buttons[0].focus({preventScroll:true})
@@ -759,6 +774,7 @@
    disposed=true
    pause()
    observer?.disconnect()
+   mobile?.removeEventListener('change',placeControl)
    window.removeEventListener('pagehide',release)
    release()
    spectrum?.destroy()
@@ -875,7 +891,7 @@
   const fallback=$('.mobile-audio')
   if(fallback){
    if(window.portfolioReview)window.portfolioMedia['/media/jazzman.mp3']=fallback.getAttribute('src')
-   fallback.remove()
+   fallback.closest('.dot-options').remove()
   }
   document.documentElement.classList.add('js')
   navigation()

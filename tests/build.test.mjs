@@ -83,7 +83,7 @@ test('Mobile has a native Play fallback without autoplay, preload or streaming e
    assert.match(controls[0],/class="mobile-audio" controls playsinline preload="none"/)
    assert.match(controls[0],/src="\/media\/jazzman\.mp3"/)
    assert.doesNotMatch(controls[0],/autoplay/i)
-   assert.ok(html.split('<details class="services">')[1].split('</details>')[0].includes(controls[0]))
+   assert.ok(html.split('<details class="dot-options">')[1].split('</details>')[0].includes(controls[0]))
   }
   assert.doesNotMatch(html.replace(/<audio\b[^>]*>/g,''),/<audio[ >]|data:audio|[.](?:mp3|wav|m4a)\b|<iframe[ >]/i)
  }
