@@ -180,7 +180,7 @@ function making(r){
  <p>These file totals describe the build. Real load times depend on the network and device.</p><p class="hint">Run <code>npm run build</code> and inspect <code>dist/measurements.json</code>. Compare the original revision ${r.previous.commit.slice(0,8)} with build ${r.revision}.</p></div></section>`
 }
 const desc={
- home:'Jamaal Randall, AI Creative Technologist, full-stack developer and recording artist in Los Angeles. Explore JAZZMAN, O.R.A., Isla and SnackCheck.',
+ home:'Jamaal Randall is an AI Creative Technologist in Los Angeles. Explore AI tools, interactive experiences and automated workflows for creative teams.',
  engineering:'Explore architecture, code, tests and live walkthroughs by Jamaal Randall, AI Creative Technologist.',
  build:'How I used 193 measurements, a lightweight SVG and responsive images to build this portfolio.',
  ...Object.fromEntries(projects.map(p=>[p.id,p.summary+' '+p.label+' by Jamaal Randall.']))
@@ -195,6 +195,7 @@ export function page(id,report){
 <title>${titles[id]}</title><meta name="description" content="${desc[id]}"><link rel="canonical" href="${url}">
 <meta property="og:title" content="${titles[id]}"><meta property="og:description" content="${desc[id]}"><meta property="og:type" content="website"><meta property="og:url" content="${url}">
 <meta property="og:image" content="${schema.image}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+${id==='home'?'<meta property="og:image:alt" content="Jamaal Randall, AI Creative Technologist, with his portrait inside a blue audio visualizer.">':''}
 <meta name="theme-color" content="#f8f6f1"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/Display.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/style.css">
 <script type="application/ld+json">${JSON.stringify(schema)}</script>

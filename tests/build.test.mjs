@@ -37,6 +37,11 @@ test('Four prior download paths resolve to the same PDF',async()=>{
  assert.deepEqual(readdirSync('dist').filter(x=>x.endsWith('.pdf')), [contacts.resume.slice(1)])
  const pdf=await request(contacts.resume)
  assert.equal(pdf.body.subarray(0,5).toString(),'%PDF-')
+ // PDF string literals can encode punctuation as octal escapes.
+ const links=Array.from(pdf.body.toString('latin1').matchAll(/\/URI\s*\(([^)]*)\)/g),
+  match=>match[1].replace(/\\([0-7]{1,3})/g,(_,code)=>String.fromCharCode(parseInt(code,8))))
+ assert.ok(links.includes('mailto:'+contacts.email))
+ assert.ok(!links.some(link=>link.startsWith('tel:')),'public résumé should only list email for direct contact')
  for(const name of old){
   const {status,headers}=await request('/assets/jamaal-randall-'+name+'.pdf')
   assert.equal(status,301)
@@ -93,6 +98,15 @@ test('Movie has no eager source and supports seeking',async()=>{
  assert.equal(r.status,206)
  assert.equal(r.body.length,32)
  assert.equal(r.body.toString('ascii',4,8),'ftyp')
+})
+test('Keep the short introduction on the front and campaign details in About',()=>{
+ const html=content('/')
+ const [front,details]=html.split('data-face id="about"')
+ assert.match(front,/<p class="intro">I build AI tools,[^<]+creative teams\.<\/p>/)
+ assert.doesNotMatch(front,/TwoPointFive|Heirs of Afrika/)
+ assert.match(details,/Aminé’s TwoPointFive/)
+ assert.match(details,/Heirs of Afrika for audience research, campaign planning and reporting/)
+ assert.match(html,/property="og:image:alt" content="Jamaal Randall, AI Creative Technologist/)
 })
 test('Unique page titles, canonical links, structured data and social previews',()=>{
  const assets=new Set(),names=new Set()

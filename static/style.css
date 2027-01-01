@@ -490,15 +490,20 @@ section[data-face] {
 section[data-face]:focus { outline:none }
 .js .paper:not([data-current]) section:not(#identity) { display:none }
 .paper #identity { grid-template-columns:54% 46%; gap:0; padding:0 }
-.who { z-index:1; width:max-content; padding-bottom:1.8cqw }
+.who { z-index:1; width:100%; min-width:0; padding-bottom:1.8cqw }
 .who h1 {
   font:400 7.37cqw/1 var(--display); letter-spacing:-.059em; white-space:nowrap;
   margin-left:-.048em; text-wrap:nowrap; color:#0c0c0c;
 }
 .who .job { font-size:3.16cqw; letter-spacing:-.04em; line-height:1.14; margin-top:.56cqw }
-.paper .city { display:flex; gap:.39em; font-size:max(14px,1.73cqw); color:var(--muted); min-height:0; margin-top:1.26cqw; letter-spacing:.008em }
+.paper .city { display:flex; gap:.39em; font-size:max(14px,1.55cqw); color:var(--muted); min-height:0; margin-top:.88cqw; letter-spacing:.008em }
 .paper .city svg { width:1.1em; height:1.1em }
-.card-actions { display:flex; align-items:center; gap:3.45cqw; margin-top:3.67cqw }
+.who .intro {
+  max-width:min(100%,24em); margin-top:1.9cqw; font-size:clamp(16px,1.85cqw,21px);
+  line-height:1.4; letter-spacing:-.015em; text-wrap:balance; overflow-wrap:anywhere;
+}
+.who .intro:empty { display:none }
+.card-actions { display:flex; align-items:center; gap:3.45cqw; margin-top:2.45cqw }
 .card-actions a { font-size:max(16px,2cqw); font-weight:500; letter-spacing:-.035em; line-height:1.2 }
 .paper .view-work {
   border-radius:8em; padding:.59em 1.03em .59em 1.31em; background:var(--ink); color:white;
@@ -621,9 +626,10 @@ html:not(.js) .faces>section+section { border-top:var(--line); padding:3em 0 }
   .who { width:100%; padding:0 }
   .who h1 { font-size:13.45cqw; margin:0; letter-spacing:-.06em }
   .who .job { font-size:5.6cqw; margin-top:2cqw }
-  .paper .city { justify-content:center; font-size:clamp(14px,3.95cqw,17px); margin-top:2.5cqw }
-  .portrait-ring { grid-row:1; margin:-1cqw auto 0; width:min(72%,29svh); min-width:148px }
-  .card-actions { justify-content:center; gap:8cqw; margin-top:5.35cqw }
+  .paper .city { justify-content:center; font-size:clamp(14px,3.95cqw,17px); margin-top:1.7cqw }
+  .who .intro { margin:3.65cqw auto 0; font-size:clamp(16px,4.2cqw,18px); line-height:1.34 }
+  .portrait-ring { grid-row:1; margin:-1cqw auto 0; width:min(72%,27svh); min-width:148px }
+  .card-actions { justify-content:center; gap:8cqw; margin-top:4.4cqw }
   .card-actions a { font-size:clamp(16px,4.65cqw,20px); min-height:46px }
   .paper .view-work { padding:.68em 1.08em; min-height:46px }
   .card-base { display:flex; flex-direction:column; margin:0 6cqw; padding:4.8cqw 0 3cqw; gap:3.5cqw }
@@ -661,7 +667,8 @@ html:not(.js) .faces>section+section { border-top:var(--line); padding:3em 0 }
 @media(max-height:710px) and (max-width:700px){
   .desk { padding:9px 0 }
   .card-top { padding-top:2cqw }
-  .portrait-ring { width:min(58%,25svh) }
+  .portrait-ring { width:min(58%,23svh); min-width:126px }
+  .who .intro { margin-top:2.7cqw }
   .paper #identity { gap:1cqw; padding-bottom:5cqw }
   .card-actions { margin-top:3.5cqw }
   .card-base { gap:2.4cqw; padding:3.5cqw 0 1.5cqw }

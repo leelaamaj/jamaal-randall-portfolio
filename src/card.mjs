@@ -78,7 +78,7 @@ function about() {
   return `<section data-face id="about" tabindex="-1" aria-labelledby="about-title">
     <div class="face-intro">
       <h2 id="about-title">About me<span>.</span></h2>
-      <p>I’m a developer and recording artist in Los Angeles. At Venice Music, I helped artists plan releases. Now I build AI workflows at Heirs of Afrika and prototype tools I wish I had in the studio.</p>
+      <p>I record music as Lee Wolfé. At Venice Music, I helped plan the rollout for Aminé’s TwoPointFive. Now I build AI workflows at Heirs of Afrika for audience research, campaign planning and reporting.</p>
       <div class="more-links"><a href="#work">View work ${next}</a><a href="/engineering/">Engineering ${next}</a></div>
     </div>
     <div id="experience" class="history">
@@ -105,6 +105,7 @@ export function card(parts) {
           <h1 id="name">Jamaal Randall<span>.</span></h1>
           <p class="job">AI Creative Technologist</p>
           <p class="city">${pin}Los Angeles, CA</p>
+          <p class="intro">I build AI tools, interactive experiences and automated workflows for creative teams.</p>
           <div class="card-actions">
             <a href="#work" class="view-work">View work ${next}</a>
             <a class="about-link" href="#about">About me ${up}</a>
